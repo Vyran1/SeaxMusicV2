@@ -1,5 +1,16 @@
 // User Management Logic
 
+function stripStoredCredentials(value) {
+  if (Array.isArray(value)) return value.map(stripStoredCredentials);
+  if (!value || typeof value !== 'object') return value;
+  const safe = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (/password|token|secret|authorization/i.test(key)) continue;
+    safe[key] = stripStoredCredentials(entry);
+  }
+  return safe;
+}
+
 class UserManager {
   constructor() {
     this.user = null;
@@ -44,7 +55,13 @@ class UserManager {
   getStoredUser() {
     try {
       const userData = localStorage.getItem('seaxmusic_user');
-      return userData ? JSON.parse(userData) : null;
+      if (!userData) return null;
+      const parsed = JSON.parse(userData);
+      const safeUser = stripStoredCredentials(parsed);
+      if (JSON.stringify(safeUser) !== JSON.stringify(parsed)) {
+        localStorage.setItem('seaxmusic_user', JSON.stringify(safeUser));
+      }
+      return safeUser;
     } catch (e) {
       console.error('[USER] Error leyendo usuario almacenado:', e);
       return null;
@@ -65,7 +82,11 @@ class UserManager {
   getAccounts() {
     try {
       const raw = localStorage.getItem('seaxmusic_accounts');
-      const accounts = raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      const accounts = stripStoredCredentials(parsed);
+      if (JSON.stringify(parsed) !== JSON.stringify(accounts)) {
+        localStorage.setItem('seaxmusic_accounts', JSON.stringify(accounts));
+      }
       const currentKey = this.buildUserKey(this.user);
       accounts.sort((a, b) => {
         if (a.key === currentKey) return -1;
@@ -80,7 +101,7 @@ class UserManager {
   }
 
   saveAccounts(accounts) {
-    localStorage.setItem('seaxmusic_accounts', JSON.stringify(accounts));
+    localStorage.setItem('seaxmusic_accounts', JSON.stringify(stripStoredCredentials(accounts)));
   }
 
   upsertAccount(user) {
@@ -92,7 +113,7 @@ class UserManager {
     const key = this.buildUserKey(user);
     Logger.debug('[ACCOUNTS] Guardando cuenta con key:', key);
     const index = accounts.findIndex(acc => acc.key === key);
-    const payload = { key, user, lastUsed: new Date().toISOString() };
+    const payload = { key, user: stripStoredCredentials(user), lastUsed: new Date().toISOString() };
     if (index === -1) {
       accounts.unshift(payload);
       Logger.debug('[ACCOUNTS] Nueva cuenta añadida');
@@ -270,7 +291,7 @@ class UserManager {
       window.appState.contentLoaded.favorites = false;
       window.appState.contentLoaded.history = false;
     }
-    localStorage.setItem('seaxmusic_user', JSON.stringify(user));
+    localStorage.setItem('seaxmusic_user', JSON.stringify(stripStoredCredentials(user)));
     this.user = user;
     this.upsertAccount(user);
     if (window.electronAPI && window.electronAPI.saveUserData) {
@@ -304,7 +325,8 @@ class UserManager {
     const userData = localStorage.getItem('seaxmusic_user');
     if (userData) {
       try {
-        this.user = JSON.parse(userData);
+        this.user = stripStoredCredentials(JSON.parse(userData));
+        localStorage.setItem('seaxmusic_user', JSON.stringify(this.user));
         this.upsertAccount(this.user);
       } catch (error) {
         console.error('Error parsing user data:', error);
@@ -445,41 +467,10 @@ class UserManager {
     let avatarHTML;
     
     if (this.user.avatar && this.user.avatar.startsWith('http')) {
-      avatarHTML = `<img src="${window.escapeHtml(this.user.avatar)}" class="user-avatar" style="
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid rgba(225, 56, 56, 0.3);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      " alt="${window.escapeHtml(this.user.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-      <div class="user-avatar-fallback" style="
-        width: 48px;
-        height: 48px;
-        background: linear-gradient(135deg, #E13838, #c62828);
-        border-radius: 50%;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-weight: bold;
-        font-size: 20px;
-        box-shadow: 0 4px 12px rgba(225, 56, 56, 0.3);
-      ">${initials}</div>`;
+      avatarHTML = `<img src="${window.escapeHtml(this.user.avatar)}" class="user-avatar" alt="${window.escapeHtml(this.user.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      <div class="user-avatar-fallback" style="display: none;">${initials}</div>`;
     } else {
-      avatarHTML = `<div class="user-avatar" style="
-        width: 48px;
-        height: 48px;
-        background: linear-gradient(135deg, #E13838, #c62828);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-weight: bold;
-        font-size: 20px;
-        box-shadow: 0 4px 12px rgba(225, 56, 56, 0.3);
-      ">${initials}</div>`;
+      avatarHTML = `<div class="user-avatar-fallback">${initials}</div>`;
     }
     
     // ⭐ Mostrar handle si está disponible, sino el nombre
@@ -570,7 +561,7 @@ class UserManager {
       this.user = user;
       
       // Save user to localStorage
-      localStorage.setItem('seaxmusic_user', JSON.stringify(user));
+      localStorage.setItem('seaxmusic_user', JSON.stringify(stripStoredCredentials(user)));
 
       this.upsertAccount(user);
       
@@ -667,7 +658,7 @@ class UserManager {
     if (wasLoggedIn && previousKey === nextKey) {
       Logger.debug('[LOGIN] El usuario ya está logueado y es el mismo. Actualizando perfil de forma no destructiva.');
       this.user = user;
-      localStorage.setItem('seaxmusic_user', JSON.stringify(user));
+      localStorage.setItem('seaxmusic_user', JSON.stringify(stripStoredCredentials(user)));
       if (window.electronAPI && window.electronAPI.saveUserData) {
         window.electronAPI.saveUserData(user).catch(err => 
           console.error('Error saving user data:', err)
@@ -686,7 +677,7 @@ class UserManager {
     }
     
     // Save user to localStorage
-    localStorage.setItem('seaxmusic_user', JSON.stringify(user));
+    localStorage.setItem('seaxmusic_user', JSON.stringify(stripStoredCredentials(user)));
     Logger.debug('[LOGIN] Usuario guardado en localStorage');
 
     // ⭐ Cargar volumen guardado para este usuario
@@ -931,8 +922,9 @@ class UserManager {
   }
 
   saveUserData() {
-    localStorage.setItem('seaxmusic_user', JSON.stringify(this.user));
-    window.electronAPI?.saveUserData?.(this.user)?.catch?.(err =>
+    const safeUser = stripStoredCredentials(this.user);
+    localStorage.setItem('seaxmusic_user', JSON.stringify(safeUser));
+    window.electronAPI?.saveUserData?.(safeUser)?.catch?.(err =>
       Logger.warn('No se pudo guardar el usuario en el proceso principal:', err));
   }
 
