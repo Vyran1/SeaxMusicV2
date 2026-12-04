@@ -219,7 +219,7 @@
         <div class="nowplaying-info">
           <h1 class="nowplaying-title" id="nowPlayingTitle">SeaxMusic</h1>
           <div class="nowplaying-artist-row">
-            <img class="nowplaying-channel-avatar" id="nowPlayingChannelAvatar" src="" alt="">
+            <img class="nowplaying-channel-avatar" id="nowPlayingChannelAvatar" src="" alt="" onerror="this.style.display='none'">
             <span class="nowplaying-artist" id="nowPlayingArtist">Artista</span>
           </div>
         </div>
@@ -305,39 +305,57 @@
         </div>
       </div>
     </div>
+  </div>
 
-    <!-- Panel de Cola de Reproducción (Sliding Queue Panel) -->
-    <div class="np-queue-panel" id="npQueuePanel">
-      <div class="np-queue-header">
-        <div class="np-queue-title-group">
-          <h3>Tu sesión</h3>
-          <span class="np-queue-subtitle" id="npQueueCount">0 canciones</span>
-        </div>
-        <div class="np-queue-actions">
-          <button class="np-queue-clear" id="npQueueClearBtn" title="Limpiar cola">
-            <i class="fas fa-trash-alt"></i> Limpiar
-          </button>
-          <button class="np-queue-close" id="npQueueCloseBtn">
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
+  <!-- Panel de Cola de Reproducción (compartido entre Player Bar y Now Playing) -->
+  <div class="np-queue-panel" id="npQueuePanel">
+    <div class="np-queue-header">
+      <div class="np-queue-title-group">
+        <h3>Tu sesión</h3>
+        <span class="np-queue-subtitle" id="npQueueCount">0 canciones</span>
       </div>
-      <div class="np-queue-container" id="npQueueList">
-        <!-- Elements rendered dynamically -->
+      <div class="np-queue-actions">
+        <button class="np-queue-clear" id="npQueueClearBtn" title="Limpiar cola">
+          <i class="fas fa-trash-alt"></i> Limpiar
+        </button>
+        <button class="np-queue-close" id="npQueueCloseBtn" aria-label="Cerrar cola">
+          <i class="fas fa-times"></i>
+        </button>
       </div>
+    </div>
+    <div class="np-queue-container" id="npQueueList">
+      <!-- Elements rendered dynamically -->
     </div>
   </div>
 
-  <!-- Barra de título propia: la ventana no tiene marco nativo -->
+  <!-- Barra de título propia estilo Windows 11 -->
   <div class="titlebar" id="titlebar">
     <div class="titlebar-drag">
       <img class="titlebar-logo" src="assets/img/icon.png" alt="">
       <span class="titlebar-title">SeaxMusic</span>
+      <span class="titlebar-badge">Desktop</span>
     </div>
     <div class="titlebar-controls">
-      <button class="titlebar-btn" id="tbMinimize" aria-label="Minimizar"><i class="fas fa-minus"></i></button>
-      <button class="titlebar-btn" id="tbMaximize" aria-label="Maximizar"><i class="far fa-square"></i></button>
-      <button class="titlebar-btn titlebar-close" id="tbClose" aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+      <button class="titlebar-btn" id="tbMinimize" aria-label="Minimizar" title="Minimizar">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <line x1="0" y1="5" x2="10" y2="5" stroke="currentColor" stroke-width="1" />
+        </svg>
+      </button>
+      <button class="titlebar-btn" id="tbMaximize" aria-label="Maximizar" title="Maximizar">
+        <svg class="icon-maximize" viewBox="0 0 10 10" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1" />
+        </svg>
+        <svg class="icon-restore" viewBox="0 0 10 10" aria-hidden="true">
+          <polyline points="2.5,2.5 2.5,0.5 9.5,0.5 9.5,7.5 7.5,7.5" fill="none" stroke="currentColor" stroke-width="1" />
+          <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1" />
+        </svg>
+      </button>
+      <button class="titlebar-btn titlebar-close" id="tbClose" aria-label="Cerrar" title="Cerrar">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <line x1="0.5" y1="0.5" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.1" />
+          <line x1="9.5" y1="0.5" x2="0.5" y2="9.5" stroke="currentColor" stroke-width="1.1" />
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -348,29 +366,27 @@
     <aside class="sidebar">
       <div class="sidebar-top">
         <div class="logo">
-          <img src="./assets/img/icon.png" alt="SeaxMusic Logo" width="45" height="45">
+          <img src="./assets/img/icon.png" alt="SeaxMusic Logo" width="32" height="32">
           <span>SeaxMusic</span>
         </div>
-        <line x1="12" y1="8" x2="12" y2="16" stroke="currentColor" stroke-width="2" />
-        <nav class="nav-menu">
-          <a href="#" class="nav-item active">
+        <nav class="nav-menu" aria-label="Navegación principal">
+          <a href="#" class="nav-item active" title="Inicio">
             <i class="icon fas fa-home"></i>
             <span>Inicio</span>
           </a>
-          <a href="#" class="nav-item">
+          <a href="#" class="nav-item" title="Buscar">
             <i class="icon fas fa-search"></i>
             <span>Buscar</span>
           </a>
-          <a href="#" class="nav-item">
+          <a href="#" class="nav-item" title="Tu Biblioteca">
             <i class="icon fas fa-book"></i>
             <span>Tu Biblioteca</span>
           </a>
-          <a href="#" class="nav-item">
+          <a href="#" class="nav-item" title="Playlists">
             <i class="icon fas fa-layer-group"></i>
             <span>Playlists</span>
           </a>
         </nav>
-
       </div>
       <div id="playlistSidebarSlot"></div>
     </aside>
@@ -380,16 +396,35 @@
       <!-- Header -->
       <header class="header">
         <div class="header-left">
-          <button class="nav-btn" id="sidebarToggle" aria-label="Cerrar sidebar" title="Cerrar sidebar"><i
-              class="fas fa-times"></i></button>
-          <button class="nav-btn" id="backBtn" aria-label="Anterior página"><i class="fas fa-chevron-left"></i></button>
-          <button class="nav-btn" id="forwardBtn" aria-label="Siguiente página"><i class="fas fa-chevron-right"></i></button>
+          <button class="nav-btn" id="sidebarToggle" aria-label="Contraer barra lateral" title="Contraer barra lateral">
+            <i class="fas fa-bars"></i>
+          </button>
+          <button class="nav-btn" id="backBtn" aria-label="Anterior página" title="Atrás">
+            <i class="fas fa-chevron-left"></i>
+          </button>
+          <button class="nav-btn" id="forwardBtn" aria-label="Siguiente página" title="Adelante">
+            <i class="fas fa-chevron-right"></i>
+          </button>
+          <div class="header-search" role="search">
+            <i class="fas fa-search header-search-icon" aria-hidden="true"></i>
+            <input
+              type="text"
+              id="headerQuickSearch"
+              class="header-search-input"
+              placeholder="Buscar canciones, artistas o playlists..."
+              aria-label="Búsqueda rápida"
+              autocomplete="off"
+              spellcheck="false"
+            >
+            <kbd class="header-search-shortcut" aria-hidden="true">Ctrl+K</kbd>
+          </div>
         </div>
         <div class="header-right">
           <button class="user-profile" id="userBtn">
             <img src="./assets/img/icon.png" alt="Avatar" class="user-avatar" id="userAvatar" style="display: none;">
             <i class="fas fa-user-circle" id="userIcon"></i>
             <span id="userName">Usuario</span>
+            <i class="fas fa-chevron-down user-chevron" aria-hidden="true"></i>
           </button>
           <div class="profile-dropdown" id="profileDropdown" style="display: none;">
             <!-- Profile menu will be loaded here -->
@@ -558,6 +593,16 @@
           <div class="dj-pulse-ring" id="djPulseRing"></div>
           <i class="fas fa-headphones-alt dj-icon"></i>
         </button>
+        <button
+          type="button"
+          class="dj-now-pill hidden"
+          id="djMixNowPill"
+          title="Mezclar ahora con la siguiente canción precargada"
+          aria-label="Mezclar ahora con la siguiente canción precargada"
+        >
+          <i class="fas fa-bolt"></i>
+          <span class="dj-now-pill-text">Mix</span>
+        </button>
       </div>
       <div class="progress-bar-container">
         <span class="time" id="currentTime">0:00</span>
@@ -578,6 +623,7 @@
         </div>
         <span class="volume-percentage" id="volumePercent">70%</span>
       </div>
+      <button class="fullscreen-btn" id="playerQueueBtn" title="Cola de reproducción" aria-label="Cola de reproducción"><i class="fas fa-list-ul"></i></button>
       <button class="fullscreen-btn" id="fullscreenBtn" title="Configuración"><i class="fas fa-cog"></i></button>
       <button class="fullscreen-btn" id="pipBtn" title="Pantalla sobre pantalla"><i class="fas fa-clone"></i></button>
       <span class="app-version" id="appVersion">v0.0.0</span>
@@ -763,14 +809,44 @@
     </div>
   </div>
 
+  <!-- Confirm Modal (Windows 11 Obsidian) -->
+  <div class="playlist-modal confirm-modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="playlist-modal-card confirm-modal-card">
+      <div class="playlist-modal-header confirm-modal-header">
+        <div class="confirm-modal-title-wrap">
+          <span class="confirm-modal-icon" id="confirmModalIcon"><i class="fas fa-exclamation-triangle"></i></span>
+          <h3 id="confirmModalTitle">Confirmar acción</h3>
+        </div>
+        <button class="playlist-modal-close" id="confirmModalClose" aria-label="Cerrar">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="playlist-modal-body confirm-modal-body">
+        <p id="confirmModalMessage"></p>
+      </div>
+      <div class="playlist-modal-actions">
+        <button class="playlist-btn ghost" id="confirmModalCancel">Cancelar</button>
+        <button class="playlist-btn danger" id="confirmModalConfirm">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/utils/constants.js"></script>
   <script src="js/utils/dom.js"></script>
+  <script src="js/utils/playlistIo.js"></script>
+  <script src="js/utils/searchFilters.js"></script>
+  <script src="js/utils/a11y.js"></script>
   <script src="js/utils/titlebar.js"></script>
   <script src="js/utils/logger.js"></script>
   <script src="js/utils/likeMotion.js"></script>
   <script src="js/utils/i18n.js"></script>
   <script src="js/core/storageManager.js"></script>
   <script src="js/core/recommendationEngine.js"></script>
+  <script src="js/core/appState.js"></script>
+  <script src="js/core/djMixController.js"></script>
+  <script src="js/core/queueManager.js"></script>
+  <script src="js/core/favoritesAndSession.js"></script>
+  <script src="js/core/homeRenderer.js"></script>
   <script src="js/core/app.js"></script>
   <script src="js/core/audioReactivity.js"></script>
   <script src="js/core/player.js"></script>
