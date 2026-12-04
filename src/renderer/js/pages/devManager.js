@@ -87,8 +87,17 @@ class DevManager {
       item.querySelector('[data-action="open"]')?.addEventListener('click', () => {
         window.playlistManager?.showPlaylist?.(pl.globalId || pl.id);
       });
-      item.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
-        if (!confirm('¿Eliminar esta playlist DJ?')) return;
+      item.querySelector('[data-action="delete"]')?.addEventListener('click', async () => {
+        const ok = window.showConfirmModal
+          ? await window.showConfirmModal({
+              title: 'Eliminar playlist DJ',
+              message: '¿Seguro que deseas eliminar esta playlist DJ global?',
+              confirmText: 'Eliminar',
+              cancelText: 'Cancelar',
+              danger: true
+            })
+          : confirm('¿Eliminar esta playlist DJ?');
+        if (!ok) return;
         window.playlistManager?.deletePlaylistEverywhere?.(pl.globalId || pl.id);
         this.render();
       });
@@ -119,8 +128,17 @@ class DevManager {
           <button data-action="remove">Eliminar</button>
         </div>
       `;
-      item.querySelector('[data-action="remove"]')?.addEventListener('click', () => {
-        if (!confirm('¿Eliminar esta cuenta?')) return;
+      item.querySelector('[data-action="remove"]')?.addEventListener('click', async () => {
+        const ok = window.showConfirmModal
+          ? await window.showConfirmModal({
+              title: 'Eliminar cuenta',
+              message: '¿Seguro que deseas quitar esta cuenta guardada de SeaxMusic?',
+              confirmText: 'Quitar cuenta',
+              cancelText: 'Cancelar',
+              danger: true
+            })
+          : confirm('¿Eliminar esta cuenta?');
+        if (!ok) return;
         const stored = this.getAccounts().filter(a => a.key !== acc.key);
         localStorage.setItem('seaxmusic_accounts', JSON.stringify(stored));
         this.render();
