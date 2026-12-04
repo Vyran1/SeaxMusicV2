@@ -5,6 +5,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const Store = require('electron-store').default || require('electron-store');
 const state = require('../state');
+const { isTrustedRenderer } = require('../utils/ipcSecurity');
+const { sanitizeFavorite, sanitizeFavorites } = require('../utils/favoriteData');
 
 // Almacén seguro con validación estricta del esquema de datos
 const favoritesSchema = {
@@ -116,7 +118,10 @@ function loadFavorites() {
   try {
     const user = getCurrentUserData();
     const store = getFavoritesStore(user);
-    return store.get('favorites', []);
+    const storedFavorites = store.get('favorites', []);
+    const safeFavorites = sanitizeFavorites(storedFavorites) || [];
+    if (JSON.stringify(storedFavorites) !== JSON.stringify(safeFavorites)) store.set('favorites', safeFavorites);
+    return safeFavorites;
   } catch (e) {
     console.error('[FAVORITES] Error cargando favoritos del store:', e);
   }
@@ -125,10 +130,12 @@ function loadFavorites() {
 
 function saveFavorites(favorites) {
   try {
+    const safeFavorites = sanitizeFavorites(favorites);
+    if (!safeFavorites) return false;
     const user = getCurrentUserData();
     const store = getFavoritesStore(user);
-    store.set('favorites', favorites);
-    logger.debug('[FAVORITES] Guardados:', favorites.length, 'favoritos mediante electron-store');
+    store.set('favorites', safeFavorites);
+    logger.debug('[FAVORITES] Guardados:', safeFavorites.length, 'favoritos mediante electron-store');
     return true;
   } catch (e) {
     console.error('[FAVORITES] Error guardando favoritos en el store:', e);
@@ -147,19 +154,24 @@ function broadcastFavorites(favorites) {
 
 // ===== REGISTRO IPC =====
 
-ipcMain.handle('get-favorites', async () => {
+ipcMain.handle('get-favorites', async (event) => {
+  if (!isTrustedRenderer(event)) return [];
   const favorites = loadFavorites();
   logger.debug('[FAVORITES] Cargando favoritos:', favorites.length);
   return favorites;
 });
 
 ipcMain.handle('save-favorites', async (event, favorites) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
   const success = saveFavorites(favorites);
   if (success) broadcastFavorites(loadFavorites());
   return { success };
 });
 
 ipcMain.handle('add-favorite', async (event, video) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
+  video = sanitizeFavorite(video);
+  if (!video) return { success: false, error: 'Favorito no válido' };
   const favorites = loadFavorites();
   if (!favorites.some(v => v.videoId === video.videoId)) {
     favorites.unshift(video);
@@ -172,6 +184,8 @@ ipcMain.handle('add-favorite', async (event, video) => {
 });
 
 ipcMain.handle('remove-favorite', async (event, videoId) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
+  if (typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return { success: false, error: 'ID de video no válido' };
   const favorites = loadFavorites();
   const index = favorites.findIndex(v => v.videoId === videoId);
   if (index !== -1) {
@@ -185,12 +199,16 @@ ipcMain.handle('remove-favorite', async (event, videoId) => {
 });
 
 ipcMain.handle('toggle-favorite', async (event, payload) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
+  if (typeof payload !== 'string' && (!payload || typeof payload !== 'object' || Array.isArray(payload))) {
+    return { success: false, message: 'Favorito no válido', favorites: loadFavorites() };
+  }
   const favorites = loadFavorites();
   const videoId = typeof payload === 'string'
     ? payload
     : (payload && payload.videoId ? payload.videoId : null);
 
-  if (!videoId) {
+  if (typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
     return { success: false, message: 'videoId requerido', favorites };
   }
 
@@ -204,7 +222,9 @@ ipcMain.handle('toggle-favorite', async (event, payload) => {
   }
 
   if (typeof payload === 'object' && payload.videoId) {
-    favorites.unshift(payload);
+    const favorite = sanitizeFavorite(payload);
+    if (!favorite) return { success: false, message: 'Favorito no válido', favorites };
+    favorites.unshift(favorite);
     saveFavorites(favorites);
     broadcastFavorites(favorites);
     logger.debug('[FAVORITES] Toggle: agregado', payload.title || videoId);
