@@ -1,407 +1,494 @@
 const logger = require('../utils/logger');
-/**
- * Discord Rich Presence para SeaxMusic
- * Muestra la canción actual y estado en Discord
- * Basado en Spotify-like RPC con cover, timestamps y botón de escucha
- */
-
 const RPC = require('discord-rpc');
+const {
+  ACTIVITY_TYPE_LISTENING,
+  STATUS_DISPLAY_DEFAULT,
+  STATUS_DISPLAY_DETAILS,
+  sanitizeDiscordText,
+  sanitizeDiscordImage,
+  buildDiscordButtons,
+  computeDiscordTimestamps,
+  buildRawRpcActivity
+} = require('../utils/discordPayload');
 
-// Client ID de Discord Developer Portal
 const CLIENT_ID = '1461594775936434339';
+
+function createInitialState() {
+  return {
+    isPlaying: false,
+    playlistName: null,
+    trackName: null,
+    trackArtist: null,
+    trackImage: null,
+    videoUrl: null,
+    videoId: null,
+    duration: 0,
+    currentTime: 0,
+    isPaused: false,
+    startTimestamp: null,
+    endTimestamp: null,
+    coverLocked: false
+  };
+}
 
 class DiscordRichPresence {
   constructor() {
+    this.enabled = true;
     this.client = null;
     this.isConnected = false;
+    this.isConnecting = false;
     this.currentActivity = null;
     this.debounceTimeout = null;
     this.reconnectTimeout = null;
     this.reconnectAttempts = 0;
-    this.maxReconnectAttempts = 5;
-    
-    // Estado actual (igual que en la versión anterior)
-    this.state = {
-      isPlaying: false,
-      trackName: null,
-      trackArtist: null,
-      trackImage: null,
-      videoUrl: null,
-      videoId: null,
-      duration: 0,
-      currentTime: 0,
-      isPaused: false,
-      startTimestamp: null,
-      endTimestamp: null,
-      coverLocked: false  // ⭐ Bloquea el cover una vez establecido
+    this.maxFastReconnectAttempts = 5;
+    this.lastProgressSyncAt = 0;
+    this.syncProvider = null;
+
+    this.options = {
+      showButtons: true,
+      showPlaylist: true
     };
+
+    this.state = createInitialState();
   }
 
-  /**
-   * Inicializar conexión con Discord
-   */
+  setSyncProvider(providerFn) {
+    this.syncProvider = typeof providerFn === 'function' ? providerFn : null;
+  }
+
+  updateOptions(nextOptions = {}) {
+    let changed = false;
+    if (typeof nextOptions.showButtons === 'boolean' && nextOptions.showButtons !== this.options.showButtons) {
+      this.options.showButtons = nextOptions.showButtons;
+      changed = true;
+    }
+    if (typeof nextOptions.showPlaylist === 'boolean' && nextOptions.showPlaylist !== this.options.showPlaylist) {
+      this.options.showPlaylist = nextOptions.showPlaylist;
+      changed = true;
+    }
+
+    if (changed && this.enabled && this.isConnected) {
+      this.currentActivity = null;
+      this.refreshCurrentActivity();
+    }
+  }
+
   async initialize() {
+    if (!this.enabled || this.isConnecting || this.isConnected) return;
+    this.isConnecting = true;
+
     try {
       logger.debug('[DISCORD] Inicializando Discord Rich Presence...');
-      
-      this.client = new RPC.Client({ transport: 'ipc' });
-      
-      this.client.on('ready', () => {
-        logger.debug('[DISCORD] ✅ Conectado a Discord como', this.client.user.username);
+      if (this.client) {
+        try { this.client.destroy(); } catch {}
+      }
+
+      const client = new RPC.Client({ transport: 'ipc' });
+      this.client = client;
+
+      client.on('ready', () => {
+        if (this.client !== client) return;
+        logger.debug('[DISCORD] ✅ Conectado a Discord como', client.user?.username || 'usuario');
         this.isConnected = true;
+        this.isConnecting = false;
         this.reconnectAttempts = 0;
-        
-        // Mostrar actividad inicial (navegando)
+
+        if (!this.enabled) {
+          this.destroy();
+          return;
+        }
+
+        if (this.syncProvider) {
+          const synced = this.syncProvider();
+          if (synced) return;
+        }
         this.setIdleActivity();
       });
 
-      this.client.on('disconnected', () => {
+      client.on('disconnected', () => {
+        if (this.client !== client) return;
         logger.debug('[DISCORD] ❌ Desconectado de Discord');
         this.isConnected = false;
+        this.isConnecting = false;
         this.scheduleReconnect();
       });
 
-      // Conectar
-      await this.client.login({ clientId: CLIENT_ID });
-      
+      await client.login({ clientId: CLIENT_ID });
+      this.isConnecting = false;
     } catch (error) {
-      console.error('[DISCORD] Error inicializando:', error.message);
+      logger.debug('[DISCORD] Discord no disponible todavía:', error.message);
       this.isConnected = false;
+      this.isConnecting = false;
       this.scheduleReconnect();
     }
   }
 
-  /**
-   * Programar reconexión
-   */
   scheduleReconnect() {
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      logger.debug('[DISCORD] Máximo de intentos de reconexión alcanzado');
-      return;
+    if (!this.enabled) return;
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
     }
 
-    const delay = Math.min(5000 * Math.pow(2, this.reconnectAttempts), 60000);
-    logger.debug(`[DISCORD] Reintentando conexión en ${delay/1000}s...`);
-    
+    const delay =
+      this.reconnectAttempts < this.maxFastReconnectAttempts
+        ? Math.min(5000 * Math.pow(2, this.reconnectAttempts), 60000)
+        : 60000;
+
+    logger.debug(`[DISCORD] Reintentando conexión en ${Math.round(delay / 1000)}s...`);
     this.reconnectTimeout = setTimeout(() => {
+      this.reconnectTimeout = null;
+      if (!this.enabled || this.isConnected) return;
       this.reconnectAttempts++;
       this.initialize();
     }, delay);
   }
 
-  /**
-   * Actividad cuando está navegando (sin reproducir)
-   */
+  reconnectNowIfNeeded() {
+    if (!this.enabled || this.isConnected || this.isConnecting) return;
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    this.reconnectAttempts = 0;
+    this.initialize();
+  }
+
+  setEnabled(enabled) {
+    const next = Boolean(enabled);
+    if (this.enabled === next && (!next || this.client || this.isConnected)) return;
+    this.enabled = next;
+
+    if (!next) {
+      if (this.debounceTimeout) {
+        clearTimeout(this.debounceTimeout);
+        this.debounceTimeout = null;
+      }
+      if (this.reconnectTimeout) {
+        clearTimeout(this.reconnectTimeout);
+        this.reconnectTimeout = null;
+      }
+      this.clearActivity();
+      this.destroy();
+    } else {
+      this.reconnectAttempts = 0;
+      this.initialize();
+    }
+  }
+
+  setVideoUrl(url) {
+    this.state.videoUrl = typeof url === 'string' ? url : null;
+  }
+
+  clearPendingDebounce() {
+    if (this.debounceTimeout) {
+      clearTimeout(this.debounceTimeout);
+      this.debounceTimeout = null;
+    }
+  }
+
   setIdleActivity() {
-    if (!this.isConnected || !this.client) return;
+    this.clearPendingDebounce();
+    if (!this.enabled || !this.isConnected || !this.client) return;
 
     this.state.playlistName = null;
     const activity = {
-      type: 2,
-      details: '🎧 Navegando en SeaxMusic',
-      state: '💿 Explorando canciones',
+      type: ACTIVITY_TYPE_LISTENING,
+      statusDisplayType: STATUS_DISPLAY_DEFAULT,
+      details: 'Explorando SeaxMusic',
+      state: 'Buscando nueva música',
       largeImageKey: 'seaxmusic_logo',
       largeImageText: 'SeaxMusic',
       smallImageKey: 'seaxmusic_logo2',
-      smallImageText: 'SeaxMusic Player',
+      smallImageText: 'Listo para reproducir',
       instance: false,
-      buttons: [
-        {
-          label: 'Escuchar en YouTube',
-          url: 'https://www.youtube.com'
-        },
-        {
-          label: 'Descargar',
-          url: 'https://github.com/Vyran1/SeaxMusicV2/releases/latest'
-        }
-      ]
+      buttons: buildDiscordButtons({ showButtons: this.options.showButtons })
     };
 
     this.updateActivity(activity);
   }
 
-  /**
-   * Actualizar cuando se reproduce una canción (CON COVER Y BOTÓN)
-   */
+  buildPlayingActivity() {
+    const showPlaylist = Boolean(this.options.showPlaylist && this.state.playlistName);
+    const cleanTitle = sanitizeDiscordText(this.state.trackName, 'SeaxMusic');
+    const cleanArtist = sanitizeDiscordText(this.state.trackArtist, 'Artista');
+    const cleanPlaylist = showPlaylist ? sanitizeDiscordText(this.state.playlistName, 'Playlist') : null;
+    const imageToUse = sanitizeDiscordImage(this.state.trackImage, 'seaxmusic_logo');
+
+    const stateLine = showPlaylist
+      ? sanitizeDiscordText(`${cleanArtist} • ${cleanPlaylist}`, cleanArtist)
+      : cleanArtist;
+
+    return {
+      type: ACTIVITY_TYPE_LISTENING,
+      statusDisplayType: STATUS_DISPLAY_DETAILS,
+      details: cleanTitle,
+      state: stateLine,
+      largeImageKey: imageToUse,
+      largeImageText: showPlaylist ? sanitizeDiscordText(`Playlist: ${cleanPlaylist}`) : cleanTitle,
+      smallImageKey: 'seaxmusic_logo2',
+      smallImageText: showPlaylist
+        ? sanitizeDiscordText(`En playlist: ${cleanPlaylist}`)
+        : 'SeaxMusic • Reproduciendo',
+      startTimestamp: this.state.startTimestamp,
+      endTimestamp: this.state.endTimestamp || undefined,
+      instance: false,
+      buttons: buildDiscordButtons({
+        videoUrl: this.state.videoUrl,
+        showButtons: this.options.showButtons
+      })
+    };
+  }
+
+  buildPausedActivity() {
+    const showPlaylist = Boolean(this.options.showPlaylist && this.state.playlistName);
+    const cleanTitle = this.state.trackName
+      ? sanitizeDiscordText(this.state.trackName, 'SeaxMusic')
+      : 'En pausa';
+    const cleanArtist = this.state.trackArtist
+      ? sanitizeDiscordText(this.state.trackArtist, 'SeaxMusic')
+      : 'SeaxMusic';
+    const cleanPlaylist = showPlaylist ? sanitizeDiscordText(this.state.playlistName, 'Playlist') : null;
+    const imageToUse = sanitizeDiscordImage(this.state.trackImage, 'seaxmusic_logo');
+
+    return {
+      type: ACTIVITY_TYPE_LISTENING,
+      statusDisplayType: STATUS_DISPLAY_DEFAULT,
+      details: cleanTitle,
+      state: showPlaylist
+        ? sanitizeDiscordText(`${cleanArtist} • ${cleanPlaylist} (Pausado)`)
+        : sanitizeDiscordText(`${cleanArtist} • En pausa`),
+      largeImageKey: imageToUse,
+      largeImageText: showPlaylist ? sanitizeDiscordText(`Playlist: ${cleanPlaylist}`) : cleanTitle,
+      smallImageKey: 'seaxmusic_logo2',
+      smallImageText: 'SeaxMusic • Pausado',
+      instance: false,
+      buttons: buildDiscordButtons({
+        videoUrl: this.state.videoUrl,
+        showButtons: this.options.showButtons
+      })
+    };
+  }
+
+  refreshCurrentActivity() {
+    if (!this.enabled || !this.isConnected || !this.client) return;
+    if (!this.state.trackName) {
+      this.setIdleActivity();
+      return;
+    }
+    if (this.state.isPaused || !this.state.isPlaying) {
+      this.updateActivity(this.buildPausedActivity());
+      return;
+    }
+    this.updateActivity(this.buildPlayingActivity());
+  }
+
   setPlayingActivity(trackName, trackArtist, trackImage, duration = 0, videoId = null) {
-    if (!this.isConnected || !this.client) return;
+    this.reconnectNowIfNeeded();
+    if (!this.enabled || !this.isConnected || !this.client) return;
 
     const oldTrackName = this.state.trackName;
     const oldTrackArtist = this.state.trackArtist;
     const oldVideoId = this.state.videoId;
-    const sameTrack = videoId && oldVideoId && videoId === oldVideoId && trackName === oldTrackName && trackArtist === oldTrackArtist;
+    const sameTrack =
+      Boolean(videoId && oldVideoId && videoId === oldVideoId) ||
+      Boolean(!videoId && trackName === oldTrackName && trackArtist === oldTrackArtist);
 
     if (!sameTrack) {
       this.state.coverLocked = false;
       this.state.trackImage = null;
+      this.state.currentTime = 0;
       logger.debug('[DISCORD] Nueva pista detectada, desbloqueando cover');
     }
 
     this.state.isPlaying = true;
+    this.state.isPaused = false;
     this.state.playlistName = null;
     this.state.trackName = trackName;
     this.state.trackArtist = trackArtist;
-    this.state.videoId = videoId || oldVideoId;
+    this.state.videoId = videoId || (sameTrack ? oldVideoId : null);
 
-    // ⭐ Solo actualizar imagen si se proporciona
-    if (trackImage) {
-      this.state.trackImage = trackImage;
-      this.state.coverLocked = true; // Bloquear después de establecer
-      logger.debug('[DISCORD] Cover establecido y bloqueado');
-    }
-    this.state.duration = duration;
-    this.state.isPaused = false;
-    
-    const now = Math.floor(Date.now() / 1000);
-    if (!sameTrack || !this.state.startTimestamp) {
-      this.state.startTimestamp = now;
-      this.state.endTimestamp = duration ? now + Math.floor(duration) : undefined;
-    } else {
-      const elapsed = Math.max(0, now - this.state.startTimestamp);
-      this.state.startTimestamp = now - elapsed;
-      this.state.endTimestamp = duration ? now + Math.max(0, Math.floor(duration) - elapsed) : undefined;
+    if (videoId && !this.state.videoUrl) {
+      this.state.videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
     }
 
-    // ⭐ Debounce para evitar actualizaciones múltiples
-    clearTimeout(this.debounceTimeout);
+    const safeImage = sanitizeDiscordImage(trackImage, '');
+    if (safeImage) {
+      this.state.trackImage = safeImage;
+      this.state.coverLocked = true;
+    }
+
+    if (Number(duration) > 0) {
+      this.state.duration = Number(duration);
+    } else if (!sameTrack) {
+      this.state.duration = 0;
+    }
+
+    const { startTimestamp, endTimestamp } = computeDiscordTimestamps({
+      currentTime: sameTrack ? this.state.currentTime : 0,
+      duration: this.state.duration
+    });
+    this.state.startTimestamp = startTimestamp;
+    this.state.endTimestamp = endTimestamp;
+
+    this.clearPendingDebounce();
     this.debounceTimeout = setTimeout(() => {
-      // ⭐ Usar la imagen del estado (puede haberse establecido por setInitialTrackImage)
-      const imageToUse = this.state.trackImage || 'seaxmusic_logo';
-      
-      const activity = {
-        type: 2,
-        details: `🎵 ${this.sanitizeString(trackName)}`,
-        state: `🎤 ${this.sanitizeString(trackArtist)}`,
-        largeImageKey: imageToUse, // ⭐ Usar imagen del estado
-        largeImageText: this.sanitizeString(trackName),
-        smallImageKey: 'seaxmusic_logo2', // ⭐ Logo pequeño abajo
-        smallImageText: 'Reproduciendo',
-        startTimestamp: this.state.startTimestamp,
-        endTimestamp: this.state.endTimestamp || undefined,
-        instance: false,
-        buttons: [
-          {
-            label: 'Escuchar en YouTube',
-            url: this.state.videoUrl || 'https://www.youtube.com'
-          },
-          {
-            label: 'Descargar',
-            url: 'https://github.com/Vyran1/SeaxMusicV2/releases/latest'
-          }
-        ]
-      };
-
-      this.updateActivity(activity);
+      this.debounceTimeout = null;
+      if (!this.enabled || !this.state.isPlaying || this.state.isPaused) return;
+      this.updateActivity(this.buildPlayingActivity());
     }, 150);
   }
 
-  /**
-   * ⭐ Actualizar cuando se reproduce desde una playlist (muestra cover de playlist)
-   */
   setPlaylistActivity(playlistName, trackName, trackArtist, playlistCover, duration = 0, videoId = null) {
-    if (!this.isConnected || !this.client) return;
+    this.reconnectNowIfNeeded();
+    if (!this.enabled || !this.isConnected || !this.client) return;
 
     const oldTrackName = this.state.trackName;
     const oldTrackArtist = this.state.trackArtist;
     const oldVideoId = this.state.videoId;
-    const sameTrack = videoId && oldVideoId && videoId === oldVideoId && trackName === oldTrackName && trackArtist === oldTrackArtist;
+    const sameTrack =
+      Boolean(videoId && oldVideoId && videoId === oldVideoId) ||
+      Boolean(!videoId && trackName === oldTrackName && trackArtist === oldTrackArtist);
 
     if (!sameTrack) {
       this.state.coverLocked = false;
       this.state.trackImage = null;
+      this.state.currentTime = 0;
       logger.debug('[DISCORD] Nueva pista en playlist, desbloqueando cover');
     }
 
-    logger.debug('[DISCORD] setPlaylistActivity:', playlistName, '- Cover:', playlistCover);
-
     this.state.isPlaying = true;
+    this.state.isPaused = false;
     this.state.trackName = trackName;
     this.state.trackArtist = trackArtist;
     this.state.playlistName = playlistName;
-    this.state.videoId = videoId || oldVideoId;
-    
-    // ⭐ Usar cover de playlist si disponible
-    if (playlistCover) {
-      this.state.trackImage = playlistCover;
+    this.state.videoId = videoId || (sameTrack ? oldVideoId : null);
+
+    if (videoId && !this.state.videoUrl) {
+      this.state.videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    }
+
+    const safeCover = sanitizeDiscordImage(playlistCover, '');
+    if (safeCover) {
+      this.state.trackImage = safeCover;
       this.state.coverLocked = true;
-      logger.debug('[DISCORD] Cover de playlist establecido:', playlistCover);
-    }
-    
-    this.state.duration = duration;
-    this.state.isPaused = false;
-    
-    const now = Math.floor(Date.now() / 1000);
-    if (!sameTrack || !this.state.startTimestamp) {
-      this.state.startTimestamp = now;
-      this.state.endTimestamp = duration ? now + Math.floor(duration) : undefined;
-    } else {
-      const elapsed = Math.max(0, now - this.state.startTimestamp);
-      this.state.startTimestamp = now - elapsed;
-      this.state.endTimestamp = duration ? now + Math.max(0, Math.floor(duration) - elapsed) : undefined;
     }
 
-    clearTimeout(this.debounceTimeout);
+    if (Number(duration) > 0) {
+      this.state.duration = Number(duration);
+    } else if (!sameTrack) {
+      this.state.duration = 0;
+    }
+
+    const { startTimestamp, endTimestamp } = computeDiscordTimestamps({
+      currentTime: sameTrack ? this.state.currentTime : 0,
+      duration: this.state.duration
+    });
+    this.state.startTimestamp = startTimestamp;
+    this.state.endTimestamp = endTimestamp;
+
+    this.clearPendingDebounce();
     this.debounceTimeout = setTimeout(() => {
-      const imageToUse = this.state.trackImage || 'seaxmusic_logo';
-      
-      const activity = {
-        type: 2,
-        details: `📀 Playlist: ${this.sanitizeString(playlistName)}`,
-        state: `🎵 ${this.sanitizeString(trackName)} • 🎤 ${this.sanitizeString(trackArtist)}`,
-        largeImageKey: imageToUse,
-        largeImageText: `Playlist: ${this.sanitizeString(playlistName)}`,
-        smallImageKey: 'seaxmusic_logo2',
-        smallImageText: 'Reproduciendo playlist',
-        startTimestamp: this.state.startTimestamp,
-        endTimestamp: this.state.endTimestamp || undefined,
-        instance: false,
-        buttons: [
-          {
-            label: 'Escuchar en YouTube',
-            url: this.state.videoUrl || 'https://www.youtube.com'
-          },
-          {
-            label: 'Descargar',
-            url: 'https://github.com/Vyran1/SeaxMusicV2/releases/latest'
-          }
-        ]
-      };
-
-      this.updateActivity(activity);
+      this.debounceTimeout = null;
+      if (!this.enabled || !this.state.isPlaying || this.state.isPaused) return;
+      this.updateActivity(this.buildPlayingActivity());
     }, 150);
   }
 
-  /**
-   * Actualizar cuando se pausa (CON BOTÓN)
-   */
   setPausedActivity() {
-    if (!this.isConnected || !this.client) return;
+    this.clearPendingDebounce();
+    if (!this.enabled || !this.isConnected || !this.client) return;
 
     this.state.isPlaying = false;
     this.state.isPaused = true;
-
-    // ⭐ Mantener formato de playlist si estaba reproduciendo una
-    const isPlaylist = !!this.state.playlistName;
-    
-    const activity = {
-      type: 2,
-      details: isPlaylist 
-        ? `📀 Playlist: ${this.sanitizeString(this.state.playlistName)}`
-        : (this.state.trackName ? `🎵 ${this.sanitizeString(this.state.trackName)}` : 'Sin canción'),
-      state: isPlaylist
-        ? `🎵 ${this.sanitizeString(this.state.trackName)} • ⏸️ Pausado`
-        : (this.state.trackArtist ? `🎤 ${this.sanitizeString(this.state.trackArtist)} • ⏸️ Pausado` : '⏸️ Pausado'),
-      largeImageKey: this.state.trackImage || 'seaxmusic_logo',
-      largeImageText: 'Pausado',
-      smallImageKey: 'seaxmusic_logo2',
-      smallImageText: 'SeaxMusic',
-      instance: false,
-      buttons: [
-        {
-          label: 'Escuchar en YouTube',
-          url: this.state.videoUrl || 'https://www.youtube.com'
-        },
-        {
-          label: 'Descargar',
-          url: 'https://github.com/Vyran1/SeaxMusicV2/releases/latest'
-        }
-      ]
-    };
-
-    this.updateActivity(activity);
+    this.updateActivity(this.buildPausedActivity());
   }
 
   resumeActivity() {
-    if (!this.isConnected || !this.client || !this.state.trackName) return;
-    if (this.state.isPlaying) return;
+    this.clearPendingDebounce();
+    if (!this.enabled || !this.isConnected || !this.client || !this.state.trackName) return;
+    if (this.state.isPlaying && !this.state.isPaused) return;
 
     this.state.isPlaying = true;
     this.state.isPaused = false;
 
-    const imageToUse = this.state.trackImage || 'seaxmusic_logo';
-    const activity = this.state.playlistName ? {
-      type: 2,
-      details: `📀 Playlist: ${this.sanitizeString(this.state.playlistName)}`,
-      state: `🎵 ${this.sanitizeString(this.state.trackName)} • 🎶 Reproduciendo`,
-      largeImageKey: imageToUse,
-      largeImageText: `Playlist: ${this.sanitizeString(this.state.playlistName)}`,
-      smallImageKey: 'seaxmusic_logo2',
-      smallImageText: 'Reproduciendo playlist',
-      startTimestamp: this.state.startTimestamp,
-      endTimestamp: this.state.endTimestamp,
-      instance: false,
-      buttons: [
-        {
-          label: 'Escuchar en YouTube',
-          url: this.state.videoUrl || 'https://www.youtube.com'
-        },
-        {
-          label: 'Descargar',
-          url: 'https://github.com/Vyran1/SeaxMusicV2/releases/latest'
-        }
-      ]
-    } : {
-      type: 2,
-      details: `🎵 ${this.sanitizeString(this.state.trackName)}`,
-      state: `🎤 ${this.sanitizeString(this.state.trackArtist)} • 🎶 Reproduciendo`,
-      largeImageKey: imageToUse,
-      largeImageText: this.sanitizeString(this.state.trackName),
-      smallImageKey: 'seaxmusic_logo2',
-      smallImageText: 'Reproduciendo',
-      startTimestamp: this.state.startTimestamp,
-      endTimestamp: this.state.endTimestamp || undefined,
-      instance: false,
-      buttons: [
-        {
-          label: 'Escuchar en YouTube',
-          url: this.state.videoUrl || 'https://www.youtube.com'
-        },
-        {
-          label: 'Descargar',
-          url: 'https://github.com/Vyran1/SeaxMusicV2/releases/latest'
-        }
-      ]
-    };
+    const { startTimestamp, endTimestamp } = computeDiscordTimestamps({
+      currentTime: this.state.currentTime,
+      duration: this.state.duration
+    });
+    this.state.startTimestamp = startTimestamp;
+    this.state.endTimestamp = endTimestamp;
 
-    this.updateActivity(activity);
+    this.updateActivity(this.buildPlayingActivity());
   }
 
-  /**
-   * Establecer la imagen del track SOLO si el cover NO está bloqueado
-   * (Se usa para el primer cover de la canción, no para actualizaciones posteriores)
-   */
+  syncProgress(currentTime, duration, force = false) {
+    const safeCurrent = Math.max(0, Number(currentTime) || 0);
+    const prevDuration = this.state.duration || 0;
+    this.state.currentTime = safeCurrent;
+    if (Number(duration) > 0 && Number.isFinite(Number(duration))) {
+      this.state.duration = Number(duration);
+    }
+
+    if (!this.enabled || !this.isConnected || !this.client) return;
+    if (!this.state.isPlaying || this.state.isPaused || !this.state.trackName) return;
+
+    const nowMs = Date.now();
+    const nowSec = Math.floor(nowMs / 1000);
+    const expectedCurrent = this.state.startTimestamp ? nowSec - this.state.startTimestamp : 0;
+    const drift = Math.abs(expectedCurrent - safeCurrent);
+    const durationJustArrived = prevDuration <= 0 && this.state.duration > 0;
+
+    if (!force && !durationJustArrived && drift < 3) return;
+    if (!force && nowMs - this.lastProgressSyncAt < 2000) return;
+
+    this.lastProgressSyncAt = nowMs;
+    const { startTimestamp, endTimestamp } = computeDiscordTimestamps({
+      currentTime: safeCurrent,
+      duration: this.state.duration,
+      nowSec
+    });
+    this.state.startTimestamp = startTimestamp;
+    this.state.endTimestamp = endTimestamp;
+    this.updateActivity(this.buildPlayingActivity());
+  }
+
+  handleSeek(seekTime) {
+    const safeSeek = Math.max(0, Number(seekTime) || 0);
+    this.syncProgress(safeSeek, this.state.duration, true);
+  }
+
   setInitialTrackImage(imageUrl) {
-    // ⭐ Solo establecer si el cover NO está bloqueado
-    if (!this.state.coverLocked && imageUrl) {
+    const safeUrl = sanitizeDiscordImage(imageUrl, '');
+    if (!this.state.coverLocked && safeUrl) {
       logger.debug('[DISCORD] Estableciendo imagen inicial del track y bloqueando');
-      this.state.trackImage = imageUrl;
-      this.state.coverLocked = true; // ⭐ Bloquear para que no se actualice más
+      this.state.trackImage = safeUrl;
+      this.state.coverLocked = true;
+      if (this.enabled && this.isConnected && this.state.trackName) {
+        this.refreshCurrentActivity();
+      }
     } else {
-      logger.debug('[DISCORD] Cover ya bloqueado, ignorando nueva imagen');
+      logger.debug('[DISCORD] Cover ya bloqueado o no válido, ignorando nueva imagen');
     }
   }
 
-  /**
-   * Desbloquear el cover (llamar cuando cambia de video/canción)
-   */
   unlockCover() {
     logger.debug('[DISCORD] Desbloqueando cover para nueva canción');
     this.state.coverLocked = false;
     this.state.trackImage = null;
-    this.state.playlistName = null; // ⭐ Limpiar info de playlist
+    this.state.playlistName = null;
   }
 
-  /**
-   * Actualizar actividad en Discord
-   */
   activityEquals(a, b) {
     if (!a || !b) return false;
     const fields = [
-      'type', 'details', 'state', 'largeImageKey', 'largeImageText',
-      'smallImageKey', 'smallImageText', 'startTimestamp', 'endTimestamp', 'instance'
+      'type', 'statusDisplayType', 'details', 'state',
+      'largeImageKey', 'largeImageText', 'smallImageKey', 'smallImageText',
+      'startTimestamp', 'endTimestamp', 'instance'
     ];
     for (const field of fields) {
-      if ((a[field] || null) !== (b[field] || null)) return false;
+      if ((a[field] ?? null) !== (b[field] ?? null)) return false;
     }
 
     const buttonsA = a.buttons || [];
@@ -417,7 +504,7 @@ class DiscordRichPresence {
   }
 
   updateActivity(activity) {
-    if (!this.isConnected || !this.client) return;
+    if (!this.enabled || !this.isConnected || !this.client) return;
 
     try {
       if (this.currentActivity && this.activityEquals(this.currentActivity, activity)) {
@@ -425,73 +512,67 @@ class DiscordRichPresence {
         return;
       }
 
-      this.client.setActivity(activity);
       this.currentActivity = activity;
-      logger.debug('[DISCORD] Actividad actualizada:', activity.details);
+      const rawActivity = buildRawRpcActivity(activity);
+
+      // Enviar SET_ACTIVITY directamente para conservar type: 2 ("Escuchando") y status_display_type
+      const promise = typeof this.client.request === 'function'
+        ? this.client.request('SET_ACTIVITY', { pid: process.pid, activity: rawActivity })
+        : this.client.setActivity(activity);
+
+      Promise.resolve(promise).catch((error) => {
+        logger.debug('[DISCORD] Error asíncrono actualizando actividad:', error?.message || error);
+      });
+
+      logger.debug('[DISCORD] Actividad actualizada:', rawActivity.details);
     } catch (error) {
       console.error('[DISCORD] Error actualizando actividad:', error.message);
     }
   }
 
-  /**
-   * Limpiar actividad
-   */
   clearActivity() {
-    if (!this.isConnected || !this.client) return;
+    this.clearPendingDebounce();
+    if (!this.isConnected || !this.client) {
+      this.currentActivity = null;
+      this.state = createInitialState();
+      return;
+    }
 
     try {
-      this.client.clearActivity();
+      Promise.resolve(this.client.clearActivity()).catch(() => {});
       this.currentActivity = null;
-      this.state = {
-        isPlaying: false,
-        trackName: null,
-        trackArtist: null,
-        trackImage: null,
-        duration: 0,
-        currentTime: 0
-      };
+      this.state = createInitialState();
       logger.debug('[DISCORD] Actividad limpiada');
     } catch (error) {
       console.error('[DISCORD] Error limpiando actividad:', error.message);
     }
   }
 
-  /**
-   * Sanitizar y limpiar string para Discord (máximo 128 caracteres)
-   * Elimina caracteres especiales y paréntesis
-   */
   sanitizeString(str) {
-    if (!str) return 'Desconocido';
-    // Limpiar paréntesis y caracteres especiales (igual que la versión proporcionada)
-    const cleaned = str.replace(/\(.*?\)|\[.*?\]/g, '').trim();
-    if (cleaned.length > 128) {
-      return cleaned.substring(0, 125) + '...';
-    }
-    return cleaned || 'Desconocido';
+    return sanitizeDiscordText(str, 'Desconocido', 128);
   }
 
-  /**
-   * Destruir cliente
-   */
   destroy() {
+    this.clearPendingDebounce();
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
     }
-    
-    if (this.client) {
+
+    const client = this.client;
+    this.client = null;
+    this.isConnected = false;
+    this.isConnecting = false;
+
+    if (client) {
       try {
-        this.client.destroy();
-      } catch (error) {
+        client.destroy();
+      } catch {
         // Ignorar errores al destruir
       }
     }
-    
-    this.isConnected = false;
-    this.client = null;
     logger.debug('[DISCORD] Cliente destruido');
   }
 }
 
-// Exportar instancia única
 module.exports = new DiscordRichPresence();
-
