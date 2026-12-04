@@ -1,12 +1,11 @@
-/* ===== PILLS & GLASS - Shared component (extraído de home.css/search.css) ===== */
+/* ===== PILLS & GLASS - Shared component ===== */
 :root {
-  --pill-radius: 999px;
-  --glass-blur: blur(12px);
+  --pill-radius: 9999px;
+  --glass-blur: blur(16px);
   --glass-bg: var(--fill-hover);
-  --glass-border: transparent;
+  --glass-border: var(--border-subtle);
 }
 
-/* Chip base: píldora plana, el acento solo aparece en el estado activo */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -14,42 +13,38 @@
   height: 30px;
   padding: 0 14px;
   border-radius: var(--pill-radius);
-  font-size: var(--text-body);
+  font-size: 13px;
   font-weight: 500;
-  border: none;
+  border: 1px solid var(--border-subtle);
   background: var(--glass-bg);
   color: var(--label-secondary);
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
 }
 
 .pill:hover {
   background: var(--fill-active);
+  border-color: var(--border-default);
   color: var(--label-primary);
 }
 
 .pill.active,
 .pill[aria-pressed="true"] {
   background: var(--label-primary);
-  color: #000;
+  border-color: var(--label-primary);
+  color: var(--surface-0);
 }
 
-/* Glass utility: sin borde, solo material translúcido */
 .glass {
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border: none;
+  border: 1px solid var(--glass-border);
 }
 
-/* Hero chip now extends .pill */
-.hero-chip {
-  composes: pill; /* for future CSS modules; fallback below */
-}
-
-/* Trending tag now extends .pill - kept for backward compat, search.css will override with specifics */
-
-/* a11y helper */
 .sr-only {
   position: absolute;
   width: 1px;
