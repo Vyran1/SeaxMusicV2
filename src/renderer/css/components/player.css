@@ -1,56 +1,56 @@
-/* ===== Barra de reproducción (estilo Apple Music) ===== */
+/* ===== Barra de reproducción inferior (Windows Desktop Studio) ===== */
 .player-bar {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  height: 72px;
+  height: var(--player-height);
   background: var(--material);
   -webkit-backdrop-filter: var(--material-blur);
   backdrop-filter: var(--material-blur);
-  border-top: 1px solid var(--separator);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  gap: 16px;
+  justify-content: space-between;
+  padding: 0 20px;
+  gap: 20px;
   z-index: 1000;
-  box-shadow: none;
 }
 
-/* Sin línea de acento decorativa: el separador basta */
 .player-bar::before {
   display: none;
 }
 
+/* Izquierda: carátula, título, artista y acciones rápidas */
 .player-left {
-  flex: 0 0 28%;
-  min-width: 200px;
+  flex: 0 1 30%;
+  min-width: 210px;
 }
 
 .track-info {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
-/* La portada de la barra debe tener su tamaño fijo, aunque la URL sea de YouTube
-   (reset.css fuerza width/height 100% en esas imágenes con !important) */
 .player-bar .track-image {
-  width: 48px !important;
-  height: 48px !important;
-  min-width: 48px;
-  max-width: 48px;
+  width: 52px !important;
+  height: 52px !important;
+  min-width: 52px;
+  max-width: 52px;
   flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  object-fit: cover;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
 
-.track-image {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-3);
-  object-fit: cover;
-  box-shadow: none;
-  transition: opacity var(--duration-base) var(--ease-standard);
+.player-bar .track-image:hover {
+  opacity: 0.9;
+  transform: scale(1.03);
 }
 
 .track-details {
@@ -59,12 +59,280 @@
 }
 
 .track-name {
-  font-size: var(--text-body);
+  font-size: 14px;
   font-weight: 600;
   color: var(--label-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 0;
   margin-bottom: 2px;
+}
+
+.track-artist {
+  font-size: 12px;
+  color: var(--label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.track-artist:hover {
+  color: var(--label-primary);
+}
+
+.like-btn {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: var(--label-secondary);
+  cursor: pointer;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.like-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.like-btn.liked {
+  color: var(--accent);
+  animation: likePopup 0.36s var(--ease-standard);
+}
+
+.expand-btn {
+  background: var(--fill-hover);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--label-secondary);
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.expand-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+
+/* Centro: controles y línea de tiempo */
+.player-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  min-width: 280px;
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.control-btn {
+  background: transparent;
+  border: none;
+  color: var(--label-secondary);
+  cursor: pointer;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  position: relative;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.control-btn:hover {
+  color: var(--label-primary);
+  background: var(--fill-hover);
+}
+
+.control-btn:active {
+  transform: scale(0.92);
+}
+
+.control-btn.active {
+  color: var(--accent);
+}
+
+.control-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.control-btn.active:hover {
+  background: var(--accent-soft);
+}
+
+.play-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: var(--label-primary);
+  color: var(--surface-0);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-1);
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.play-btn i {
+  font-size: 14px;
+}
+
+.play-btn i.fa-play {
+  margin-left: 2px;
+}
+
+.play-btn:hover {
+  transform: scale(1.06);
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.play-btn:active {
+  transform: scale(0.96);
+}
+
+.progress-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.time {
+  font-size: 11px;
+  color: var(--label-tertiary);
+  min-width: 38px;
+  text-align: center;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-full);
+  position: relative;
+  cursor: pointer;
+  transition: height var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+
+.progress-bar:hover {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-full);
+  width: 0%;
+  position: relative;
+  transition: width 0.1s linear, background var(--duration-fast) var(--ease-standard);
+}
+
+.progress-handle {
+  width: 12px;
+  height: 12px;
+  background: var(--label-primary);
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  left: 0%;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.progress-bar:hover .progress-handle {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.progress-bar:hover .progress-fill {
+  background: var(--accent-hover);
+}
+
+/* Derecha: volumen, widget, ajustes y versión */
+.player-right {
+  flex: 0 1 30%;
+  min-width: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.volume-btn,
+.fullscreen-btn {
+  background: transparent;
+  border: none;
+  color: var(--label-secondary);
+  cursor: pointer;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+
+.volume-btn:hover,
+.fullscreen-btn:hover {
+  color: var(--label-primary);
+  background: var(--fill-hover);
+}
+
+.fullscreen-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
