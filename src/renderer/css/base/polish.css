@@ -1,94 +1,23 @@
-/* SeaxMusic V3: a calmer, content-first desktop experience. */
-:root {
-  --bg-primary: #0f0f10;
-  --bg-secondary: #151517;
-  --bg-tertiary: #222225;
-  --bg-hover: #2a2a2e;
-  --border-color: rgba(255, 255, 255, 0.09);
-  --text-secondary: #b7b7bc;
-  --text-muted: #85858d;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-}
+/* SeaxMusic Studio Polish: interacciones táctiles, micro-animaciones y toasts */
 
-body {
-  letter-spacing: -0.01em;
-}
-
-/* Barra lateral y navegación: ver layout/sidebar.css */
-
-.hero-btn.primary,
-.search-submit-btn {
-  box-shadow: none;
-}
-
-.hero-btn.primary:hover,
-.search-submit-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: none;
-}
-
-.main-content {
-  background: radial-gradient(circle at 74% -20%, rgba(var(--accent-rgb), 0.12), transparent 31%), var(--bg-primary);
-}
-
-.main-content::before {
-  opacity: 0.4;
-  animation: none;
-}
-
-.content-area {
-  padding: 28px 36px 116px;
-}
-
-/* Cabecera y perfil: ver layout/header.css */
-
-/* Héroe del inicio: ver pages/home.css */
-
-.home-hero-title,
-.search-banner-title {
-  letter-spacing: -0.055em;
-  text-shadow: none;
-}
-
-.home-hero-title {
-  font-size: clamp(36px, 4vw, 50px);
-}
-
-.hero-chip {
-  padding: 6px 10px;
-  letter-spacing: 0.08em;
-}
-
-.home-hero-panel {
-  border-radius: 16px;
-  border-color: rgba(255, 255, 255, 0.09);
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: none;
-}
-
-/* Tarjetas (music-card, portadas, botón de cola): ver components/cards.css */
-
-/* Motion language adapted from beUI: spring press, compact state swap and
-   opt-in confirmation feedback for intentional actions. */
+/* Confirmación orgánica para botones de Me gusta */
 .like-btn,
 #npLike,
 .playlist-like-btn,
 .global-like-btn {
   position: relative;
   isolation: isolate;
-  transition: color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    color 180ms var(--ease-standard),
+    background-color 180ms var(--ease-standard),
+    transform 180ms var(--ease-standard);
 }
 
 .like-btn:active,
 #npLike:active,
 .playlist-like-btn:active,
 .global-like-btn:active {
-  transform: scale(0.92) !important;
+  transform: scale(0.9) !important;
 }
 
 .like-btn::after,
@@ -97,44 +26,44 @@ body {
 .global-like-btn::after {
   content: '';
   position: absolute;
-  inset: -5px;
+  inset: -4px;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.3), transparent 68%);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.28), transparent 70%);
   opacity: 0;
   transform: scale(0.6);
   pointer-events: none;
 }
 
 .like-confirmed {
-  animation: beui-like-press 540ms cubic-bezier(0.16, 1, 0.3, 1) both !important;
+  animation: beui-like-press 500ms var(--ease-standard) both !important;
 }
 
 .like-confirmed::after {
-  animation: beui-like-halo 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: beui-like-halo 580ms var(--ease-standard) both;
 }
 
 @keyframes beui-like-press {
   0% { transform: scale(0.84); }
-  46% { transform: scale(1.22); }
+  46% { transform: scale(1.2); }
   72% { transform: scale(0.96); }
   100% { transform: scale(1); }
 }
 
 @keyframes beui-like-halo {
   0% { opacity: 0.6; transform: scale(0.55); }
-  100% { opacity: 0; transform: scale(1.85); }
+  100% { opacity: 0; transform: scale(1.8); }
 }
 
 .like-spark {
   position: fixed;
   z-index: 100000;
   color: var(--accent-hover);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  animation: beui-like-spark 520ms cubic-bezier(0.16, 1, 0.3, 1) var(--spark-delay) both;
+  animation: beui-like-spark 500ms var(--ease-standard) var(--spark-delay) both;
 }
 
 @keyframes beui-like-spark {
@@ -143,56 +72,40 @@ body {
   to { opacity: 0; transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(1); }
 }
 
-/* Barra de reproducción: ver components/player.css */
-
-.search-banner {
-  min-height: 238px;
-  margin: -28px -36px 26px;
-  padding: 28px 36px;
+/* Notificación toast flotante sobre la barra inferior */
+.seax-notification-toast {
+  position: fixed;
+  bottom: calc(var(--player-height) + 16px);
+  right: 24px;
+  background: var(--material-elevated);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+  color: var(--label-primary);
+  padding: 12px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  border-left: 3px solid var(--accent);
+  box-shadow: var(--shadow-2);
+  font-size: 13px;
+  font-weight: 500;
+  max-width: min(380px, calc(100vw - 48px));
+  z-index: 11000;
+  pointer-events: auto;
+  animation: toastSlideUp 220ms var(--ease-standard);
 }
 
-.search-banner-bg {
-  background: linear-gradient(125deg, rgba(var(--accent-rgb), 0.28), rgba(18, 18, 20, 0.98) 66%);
+.seax-notification-toast.error {
+  border-left-color: #ef4444;
 }
 
-.search-banner-icon {
-  width: 72px;
-  height: 72px;
-  border-radius: 16px;
-  box-shadow: none;
-}
-
-.search-banner-icon i {
-  font-size: 28px;
-}
-
-.search-banner-title {
-  font-size: clamp(36px, 5vw, 50px);
-}
-
-.search-input {
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(0, 0, 0, 0.24);
-  box-shadow: none;
-}
-
-.search-input:focus {
-  border-color: rgba(var(--accent-rgb), 0.75);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16);
-}
-
-@media (max-width: 900px) {
-  .content-area {
-    padding: 20px 20px 108px;
+@keyframes toastSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
-
-  .home-hero {
-    grid-template-columns: 1fr;
-  }
-
-  .search-banner {
-    margin: -20px -20px 20px;
-    padding: 24px 20px;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -201,4 +114,22 @@ body {
   .like-confirmed::after {
     animation: none !important;
   }
+}
+
+/* Indicadores visibles de foco por teclado (Windows 11) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.music-card:focus-visible,
+.library-card:focus-visible,
+.dj-playlist-card:focus-visible,
+.global-playlist-card:focus-visible,
+.library-list-item:focus-visible,
+.playlist-track-item:focus-visible,
+.np-queue-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
 }
