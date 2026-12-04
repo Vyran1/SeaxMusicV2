@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
+const { shouldShowUpdateModal } = require('../utils/updatePolicy');
 
 class AppUpdater {
     constructor() {
@@ -583,12 +584,12 @@ async fetchReleaseCommits(currentVersion, latestTag) {
     
     // Preguntar si quiere instalar la actualización
     promptInstallUpdate(info) {
-  // Permitir modal en dev mode para testing (--dev flag lo fuerza)
-  if (!app.isPackaged && !process.argv.includes('--dev')) {
-    logger.debug('🔧 Modo desarrollo (sin --dev): Modal de actualización omitido');
+  // Nunca bloquear el flujo de desarrollo con la ventana modal de producción.
+  if (!shouldShowUpdateModal(app.isPackaged)) {
+    logger.debug('🔧 Modo desarrollo: Modal de actualización omitido');
     return;
   }
-  logger.debug('🔧 Mostrando modal de actualización (isPackaged:', app.isPackaged, ')');
+  logger.debug('📦 Mostrando modal de actualización de producción');
         
         this.mainWindow = BrowserWindow.getAllWindows()[0];
         if (!this.mainWindow) return;
@@ -623,6 +624,8 @@ async fetchReleaseCommits(currentVersion, latestTag) {
             webPreferences: {
                 nodeIntegration: false,
                 contextIsolation: true,
+                sandbox: true,
+                webSecurity: true,
                 preload: require('path').join(__dirname, '../../preload/scripts/updatePreload.js')
             }
         });
@@ -738,7 +741,8 @@ async fetchReleaseCommits(currentVersion, latestTag) {
 
   // IPC: Actualizar ahora
   ipcMain.removeAllListeners('update-install');
-  ipcMain.on('update-install', () => {
+  ipcMain.on('update-install', (event) => {
+    if (!this.updateWindow || this.updateWindow.isDestroyed() || this.updateWindow.webContents !== event?.sender) return;
             logger.debug('🚀 Usuario eligió instalar actualización');
             
             if (!app.isPackaged) {
@@ -764,7 +768,8 @@ async fetchReleaseCommits(currentVersion, latestTag) {
 
         // IPC: Más tarde
         ipcMain.removeAllListeners('update-later');
-        ipcMain.on('update-later', () => {
+        ipcMain.on('update-later', (event) => {
+          if (!this.updateWindow || this.updateWindow.isDestroyed() || this.updateWindow.webContents !== event?.sender) return;
             logger.debug('⏰ Usuario pospuso la actualización');
             // Guardar para mostrar en próximo inicio
             this.savePendingUpdate(info);
