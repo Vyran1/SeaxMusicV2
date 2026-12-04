@@ -1,43 +1,55 @@
-/* ===== Cabecera (estilo Apple Music) ===== */
+/* ===== Cabecera de navegación y búsqueda rápida ===== */
 .header {
+  height: var(--header-height);
+  flex: 0 0 var(--header-height);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 24px;
+  gap: 16px;
+  padding: 0 28px;
   background: var(--material);
   -webkit-backdrop-filter: var(--material-blur);
   backdrop-filter: var(--material-blur);
-  border-bottom: 1px solid var(--separator);
-  box-shadow: none;
+  border-bottom: 1px solid var(--border-subtle);
   position: relative;
   z-index: 100;
 }
 
-.header-right {
-  position: relative;
-  z-index: 101;
-}
-
 .header-left {
   display: flex;
+  align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
-/* Botones de historial: círculos planos, sin brillo */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 101;
+  flex-shrink: 0;
+}
+
+/* Botones de navegación estilo Windows */
 .nav-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
   background: var(--fill-hover);
   color: var(--label-secondary);
   cursor: pointer;
   font-size: 13px;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: none;
+  flex-shrink: 0;
 }
 
 .nav-btn i {
@@ -46,9 +58,8 @@
 
 .nav-btn:hover:not(:disabled) {
   background: var(--fill-active);
+  border-color: var(--border-subtle);
   color: var(--label-primary);
-  transform: none;
-  box-shadow: none;
 }
 
 .nav-btn:disabled {
@@ -56,27 +67,105 @@
   opacity: 0.3;
 }
 
-/* Perfil: píldora discreta */
+/* Búsqueda rápida integrada en cabecera */
+.header-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  max-width: 380px;
+  margin-left: 8px;
+}
+
+.header-search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 12px;
+  color: var(--label-tertiary);
+  pointer-events: none;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.header-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 56px 0 34px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--label-primary);
+  font-size: 13px;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.header-search-input::placeholder {
+  color: var(--label-tertiary);
+}
+
+.header-search-input:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--border-default);
+}
+
+.header-search-input:focus {
+  outline: none;
+  background: var(--surface-2);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.header-search:focus-within .header-search-icon {
+  color: var(--accent);
+}
+
+.header-search-shortcut {
+  position: absolute;
+  right: 8px;
+  font-family: var(--font-primary);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--label-tertiary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+  pointer-events: none;
+}
+
+.header-search:focus-within .header-search-shortcut {
+  opacity: 0;
+}
+
+/* Perfil de usuario */
 .user-profile {
-  padding: 5px 12px 5px 6px;
+  height: 34px;
+  padding: 0 12px 0 6px;
   background: var(--fill-hover);
-  border: none;
-  border-radius: 999px;
-  font-size: var(--text-body);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--label-primary);
   position: relative;
-  box-shadow: none;
 }
 
 #userName {
   color: var(--label-primary);
   font-weight: 600;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .user-profile i {
@@ -89,43 +178,39 @@
   height: 24px;
   border-radius: 50%;
   object-fit: cover;
-  border: none;
-  box-shadow: none;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  flex-shrink: 0;
 }
 
 .user-profile:hover {
   background: var(--fill-active);
-  transform: none;
-  box-shadow: none;
+  border-color: var(--border-default);
 }
 
 .user-profile:hover i {
   color: var(--label-primary);
 }
 
-.user-profile:hover .user-avatar {
-  opacity: 0.9;
-  border-color: transparent;
-  box-shadow: none;
-  transform: none;
+.user-chevron {
+  font-size: 10px !important;
+  color: var(--label-tertiary) !important;
+  margin-left: 2px;
 }
 
+/* Flyout de perfil estilo Windows 11 */
 .profile-dropdown {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 8px);
   right: 0;
-  margin-top: 8px;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  min-width: 240px;
+  min-width: 256px;
   z-index: 99999;
-  animation: profileSlideIn var(--duration-base) var(--ease-standard);
-  background: rgba(30, 30, 34, 0.92);
+  animation: profileSlideIn var(--duration-fast) var(--ease-standard);
+  background: var(--material-elevated);
   -webkit-backdrop-filter: var(--material-blur);
   backdrop-filter: var(--material-blur);
-  border: 1px solid var(--separator);
-  box-shadow: var(--shadow-2);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-modal);
 }
 
 .profile-menu {
@@ -134,21 +219,30 @@
 }
 
 .user-info {
-  padding: 14px 16px;
+  padding: 12px 14px;
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid var(--separator);
-  background: none;
-  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 4px;
 }
 
-.user-info .user-avatar {
-  width: 40px;
-  height: 40px;
+.user-info .user-avatar,
+.user-info .user-avatar-fallback {
+  width: 40px !important;
+  height: 40px !important;
   border-radius: 50%;
-  box-shadow: none;
-  border: none;
+  flex-shrink: 0;
+}
+
+.user-avatar-fallback {
+  background: var(--accent);
+  color: var(--accent-on);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
 }
 
 .user-details {
@@ -163,7 +257,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 0;
   margin-bottom: 2px;
 }
 
@@ -177,23 +270,24 @@
 
 .divider {
   height: 1px;
-  background: var(--separator);
-  margin: 4px 12px;
+  background: var(--border-subtle);
+  margin: 4px 10px;
 }
 
 .menu-items {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   padding: 4px 6px;
 }
 
 .menu-item {
   padding: 0 10px;
-  height: 34px;
+  height: 36px;
   background: none;
   border: none;
   color: var(--label-primary);
-  font-size: var(--text-body);
+  font-size: 13px;
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-standard);
   display: flex;
@@ -202,60 +296,49 @@
   text-align: left;
   font-weight: 500;
   border-radius: var(--radius-md);
-  position: relative;
-  overflow: hidden;
-}
-
-/* Sin barra de acento lateral: el fondo de hover basta */
-.menu-item::before {
-  display: none;
 }
 
 .menu-item:hover {
   background: var(--fill-hover);
   color: var(--label-primary);
-  transform: none;
 }
 
 .menu-item i {
   font-size: 14px;
-  width: 20px;
+  width: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--label-secondary);
-  transition: color var(--duration-fast) var(--ease-standard);
 }
 
 .menu-item:hover i {
   color: var(--label-primary);
-  transform: none;
 }
 
 .menu-item.logout {
-  color: var(--accent);
-  margin: 6px 6px 2px;
-  background: none;
+  width: calc(100% - 12px);
+  color: #f87171;
+  margin: 4px 6px 2px;
 }
 
 .menu-item.logout:hover {
-  background: var(--fill-hover);
-  color: var(--accent-hover);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
 }
 
-.menu-item.logout:hover i,
-.menu-item.logout i {
-  color: var(--accent);
-  transform: none;
+.menu-item.logout i,
+.menu-item.logout:hover i {
+  color: #f87171;
 }
 
 @keyframes profileSlideIn {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-6px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
