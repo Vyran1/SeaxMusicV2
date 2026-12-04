@@ -101,10 +101,11 @@ class PlaylistManager {
       const reader = new FileReader();
       reader.onload = () => {
         const result = reader.result;
-        if (typeof result === 'string') {
-          logoInput.value = result;
+        if (typeof result !== 'string') return;
+        this.compressCoverImage(result).then((optimized) => {
+          logoInput.value = optimized || result;
           this.updatePreview();
-        }
+        });
       };
       reader.readAsDataURL(file);
     });
@@ -194,7 +195,12 @@ class PlaylistManager {
   }
 
   savePlaylists() {
-    localStorage.setItem(this.getStorageKey(), JSON.stringify(this.playlists));
+    try {
+      localStorage.setItem(this.getStorageKey(), JSON.stringify(this.playlists));
+    } catch (e) {
+      console.error('[PLAYLIST] Error guardando playlists:', e);
+      window.uiUtils?.showNotification?.('Almacenamiento lleno: usa una imagen de portada más ligera', 'error');
+    }
   }
 
   syncGlobalFromLocal() {
@@ -228,7 +234,42 @@ class PlaylistManager {
   }
 
   saveGlobalPlaylists(playlists) {
-    localStorage.setItem('seaxmusic_global_playlists', JSON.stringify(playlists));
+    try {
+      localStorage.setItem('seaxmusic_global_playlists', JSON.stringify(playlists));
+    } catch (e) {
+      console.error('[PLAYLIST] Error guardando playlists globales:', e);
+    }
+  }
+
+  compressCoverImage(dataUrl, maxDim = 512, quality = 0.84) {
+    return new Promise((resolve) => {
+      if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const width = img.naturalWidth || img.width;
+          const height = img.naturalHeight || img.height;
+          if (!width || !height || (width <= maxDim && height <= maxDim && dataUrl.length < 180_000)) {
+            resolve(dataUrl);
+            return;
+          }
+          const scale = Math.min(1, maxDim / Math.max(width, height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
   }
 
   getCurrentUserProfile() {
@@ -401,7 +442,8 @@ class PlaylistManager {
 
     if (this.creationMode === 'dj') {
       if (this.selectedArtists.length < 1) {
-        alert('Agrega al menos 1 artista para el MIX DJ');
+        window.uiUtils?.showNotification?.('Agrega al menos 1 artista para el MIX DJ', 'error');
+        document.getElementById('djArtistSearch')?.focus();
         return;
       }
       if (this.isCreatingDJ) return;
@@ -441,7 +483,8 @@ class PlaylistManager {
 
     const name = nameInput?.value?.trim();
     if (!name) {
-      alert('Pon un nombre para la playlist');
+      window.uiUtils?.showNotification?.('Pon un nombre para la playlist', 'error');
+      nameInput?.focus();
       return;
     }
 
@@ -611,12 +654,12 @@ class PlaylistManager {
 
   async createDJMixPlaylist() {
     if (!window.djEngine?.generateDJPlaylistFromArtists) {
-      alert('DJ no disponible');
+      window.uiUtils?.showNotification?.('DJ no disponible en este momento', 'error');
       return null;
     }
     const playlistData = await window.djEngine.generateDJPlaylistFromArtists(this.selectedArtists);
     if (!playlistData) {
-      alert('No se pudo crear el MIX DJ. Intenta con otro artista.');
+      window.uiUtils?.showNotification?.('No se pudo crear el MIX DJ. Intenta con otro artista.', 'error');
       return null;
     }
 
@@ -772,6 +815,9 @@ class PlaylistManager {
         combined.forEach(playlist => {
           const card = document.createElement('div');
           card.className = 'global-playlist-card playlist-user-card';
+          card.tabIndex = 0;
+          card.setAttribute('role', 'button');
+          card.setAttribute('aria-label', `Playlist ${playlist.name}`);
           const coverHtml = this.getPlaylistCoverHtml(playlist, 'large');
           const likeCount = playlist.likeCount || 0;
           const creatorName = playlist.creator?.name || 'Tu';
@@ -822,6 +868,7 @@ class PlaylistManager {
 
     this.activePlaylistId = id;
     this.activePlaylistIsGlobal = isGlobal;
+    this.trackFilterQuery = '';
 
     if (window.navigationHistory) {
       window.navigationHistory.navigateTo('playlists');
@@ -902,7 +949,7 @@ class PlaylistManager {
           <div class="playlist-hero-info">
             <span class="home-hero-greeting">Playlist</span>
             <h1>${window.escapeHtml(playlist.name)}</h1>
-            <p>${window.escapeHtml(description)} • ${count} canciones</p>
+            <p id="playlistHeroSummary">${window.escapeHtml(description)} • ${count} canciones</p>
             <div class="playlist-creator">
               ${creatorAvatarHtml}
               <span class="creator-name">Creada por ${window.escapeHtml(creator.name || 'Usuario')}</span>
@@ -911,7 +958,9 @@ class PlaylistManager {
             <div class="playlist-hero-actions">
               <button class="playlist-action-btn primary" id="playlistPlay"><i class="fas fa-play"></i> Reproducir</button>
               <button class="playlist-action-btn ghost" id="playlistShuffle"><i class="fas fa-random"></i> Aleatorio</button>
+              <button class="playlist-action-btn ghost" id="playlistAddToQueue" title="Añadir todas a la cola"><i class="fas fa-list-ul"></i> Añadir a cola</button>
               ${ownerButtons}
+              <button class="playlist-action-btn ghost" id="playlistExport" title="Exportar playlist en JSON"><i class="fas fa-file-export"></i> Exportar</button>
               <button class="playlist-action-btn ghost" id="playlistCopy"><i class="fas fa-copy"></i> Copiar</button>
             </div>
           </div>
@@ -921,7 +970,13 @@ class PlaylistManager {
           <div class="playlist-tracks">
             <div class="playlist-tracks-header">
               <h3>Canciones</h3>
-              ${addCurrentBtn}
+              <div class="playlist-tracks-tools">
+                <div class="playlist-filter-wrap">
+                  <i class="fas fa-search" aria-hidden="true"></i>
+                  <input type="text" class="playlist-filter-input" id="playlistTracksFilter" placeholder="Filtrar canciones..." aria-label="Filtrar canciones de la playlist">
+                </div>
+                ${addCurrentBtn}
+              </div>
             </div>
             <div class="playlist-track-list" id="playlistTrackList"></div>
           </div>
@@ -939,7 +994,15 @@ class PlaylistManager {
   bindPlaylistActions(playlist, canEdit = false, canDelete = false) {
     document.getElementById('playlistPlay')?.addEventListener('click', () => this.playPlaylist(playlist, false));
     document.getElementById('playlistShuffle')?.addEventListener('click', () => this.playPlaylist(playlist, true));
+    document.getElementById('playlistAddToQueue')?.addEventListener('click', () => this.addPlaylistToQueue(playlist));
+    document.getElementById('playlistExport')?.addEventListener('click', () => this.exportPlaylist(playlist));
     document.getElementById('playlistCopy')?.addEventListener('click', () => this.openCopyModal(playlist));
+
+    const trackFilterInput = document.getElementById('playlistTracksFilter');
+    trackFilterInput?.addEventListener('input', (e) => {
+      this.trackFilterQuery = e.target.value.trim().toLowerCase();
+      this.renderPlaylistTracks(playlist);
+    });
     
     // ⭐ Like de playlist - solo si NO es dueño
     if (!canEdit || !this.activeIsOwner) {
@@ -983,8 +1046,17 @@ class PlaylistManager {
     }
   }
 
-  deletePlaylist(id) {
-    if (!confirm('¿Eliminar esta playlist?')) return;
+  async deletePlaylist(id) {
+    const confirmed = window.showConfirmModal
+      ? await window.showConfirmModal({
+          title: 'Eliminar playlist',
+          message: '¿Seguro que deseas eliminar esta playlist? Esta acción no se puede deshacer.',
+          confirmText: 'Eliminar',
+          cancelText: 'Cancelar',
+          danger: true
+        })
+      : confirm('¿Eliminar esta playlist?');
+    if (!confirmed) return;
     this.loadPlaylists();
     const removed = this.playlists.find(p => p.id === id);
     this.playlists = this.playlists.filter(p => p.id !== id);
@@ -1086,14 +1158,33 @@ class PlaylistManager {
       return;
     }
 
-    const isOwner = !!this.activeIsOwner;
-    playlist.tracks.forEach((track, index) => {
+    const query = (this.trackFilterQuery || '').trim();
+    const indexedTracks = playlist.tracks
+      .map((track, originalIndex) => ({ track, originalIndex }))
+      .filter(({ track }) => {
+        if (!query) return true;
+        const title = (track.title || '').toLowerCase();
+        const artist = (track.artist || track.channel || '').toLowerCase();
+        return title.includes(query) || artist.includes(query);
+      });
+
+    if (indexedTracks.length === 0) {
+      list.innerHTML = `<div class="playlist-empty-state">Ninguna canción coincide con "${window.escapeHtml(query)}".</div>`;
+      return;
+    }
+
+    const isOwner = !!this.activeIsOwner && !query;
+    indexedTracks.forEach(({ track, originalIndex: index }) => {
       const item = document.createElement('div');
       item.className = 'playlist-track-item';
       if (isOwner) {
         item.setAttribute('draggable', 'true');
       }
       item.dataset.index = index;
+      item.dataset.videoId = track.videoId || '';
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      item.setAttribute('aria-label', `${track.title || 'Sin título'} — ${track.artist || track.channel || 'SeaxMusic'}`);
       
       // ⭐ Verificar favorito de forma segura
       const liked = window.favoritesManager?.isFavorite?.(track.videoId) || false;
@@ -1275,6 +1366,111 @@ class PlaylistManager {
     }
   }
 
+  refreshActivePlaylistView(playlist) {
+    const currentId = playlist?.id || playlist?.globalId;
+    if (!currentId || (this.activePlaylistId !== currentId && this.activePlaylistId !== playlist.id && this.activePlaylistId !== playlist.globalId)) {
+      this.showPlaylist(currentId);
+      return;
+    }
+    const summaryEl = document.getElementById('playlistHeroSummary');
+    if (summaryEl) {
+      const description = playlist.description || 'Lista personalizada';
+      summaryEl.textContent = `${description} • ${playlist.tracks.length} canciones`;
+    }
+    const coverEl = document.querySelector('.playlist-hero-cover');
+    if (coverEl) {
+      coverEl.innerHTML = this.getPlaylistCoverHtml(playlist, 'large');
+    }
+    this.renderPlaylistTracks(playlist);
+    if (this.activeIsOwner) {
+      this.renderAddCandidates(playlist);
+    }
+  }
+
+  addPlaylistToQueue(playlist) {
+    if (!playlist?.tracks?.length || !window.appState) return;
+    if (!Array.isArray(window.appState.playQueue)) {
+      window.appState.playQueue = [];
+    }
+    let added = 0;
+    playlist.tracks.forEach((track) => {
+      if (!track?.videoId) return;
+      if (window.appState.playQueue.some(item => item.videoId === track.videoId)) return;
+      window.appState.playQueue.push(track);
+      if (window.appState.originalPlayQueue) {
+        window.appState.originalPlayQueue.push(track);
+      }
+      added++;
+    });
+    window.invalidateDjPreload?.();
+    window.musicPlayer?.updateSkipPreviews?.();
+    if (window.nowPlayingManager?.queuePanel?.classList.contains('active')) {
+      window.nowPlayingManager.renderQueue();
+    }
+    window.uiUtils?.showNotification?.(
+      added > 0
+        ? `Añadidas ${added} canciones de "${playlist.name}" a la cola`
+        : 'Todas las canciones ya estaban en la cola'
+    );
+  }
+
+  exportPlaylist(playlist) {
+    const io = window.PlaylistIO;
+    const payload = io?.buildExportablePlaylist
+      ? io.buildExportablePlaylist(playlist)
+      : {
+          format: 'seaxmusic-playlist-v1',
+          name: playlist?.name || 'Playlist',
+          description: playlist?.description || '',
+          tracks: playlist?.tracks || []
+        };
+    if (!payload) return;
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = (payload.name || 'playlist').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_') || 'playlist';
+    a.href = url;
+    a.download = `${safeName}.seaxplaylist.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.uiUtils?.showNotification?.(`Playlist "${payload.name}" exportada`);
+  }
+
+  importPlaylistFromJson(rawJson) {
+    const io = window.PlaylistIO;
+    if (!io?.parseImportedPlaylist) return;
+    const result = io.parseImportedPlaylist(rawJson);
+    if (!result.success) {
+      window.uiUtils?.showNotification?.(result.error || 'No se pudo importar la playlist', 'error');
+      return;
+    }
+
+    this.loadPlaylists();
+    const now = new Date().toISOString();
+    const created = {
+      id: `pl_${Date.now()}`,
+      globalId: `gpl_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      name: result.playlist.name,
+      description: result.playlist.description,
+      logo: '',
+      creator: this.getCurrentUserProfile(),
+      likedBy: [],
+      likeCount: 0,
+      tracks: result.playlist.tracks,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.playlists.unshift(created);
+    this.savePlaylists();
+    this.upsertGlobalPlaylist(created);
+    this.refreshSidebar();
+    this.renderPlaylistsHome();
+    window.uiUtils?.showNotification?.(`Importada "${created.name}" (${created.tracks.length} canciones)`);
+  }
+
   addTrackToPlaylist(playlistId, track) {
     if (!track || !track.videoId) return;
 
@@ -1294,7 +1490,7 @@ class PlaylistManager {
     });
     this.persistPlaylistUpdate(playlist, result.isGlobal, result.globalList);
     this.refreshSidebar();
-    this.showPlaylist(playlistId);
+    this.refreshActivePlaylistView(playlist);
   }
 
   removeTrackFromPlaylist(playlistId, videoId) {
@@ -1305,7 +1501,7 @@ class PlaylistManager {
     playlist.tracks = playlist.tracks.filter(track => track.videoId !== videoId);
     this.persistPlaylistUpdate(playlist, result.isGlobal, result.globalList);
     this.refreshSidebar();
-    this.showPlaylist(playlistId);
+    this.refreshActivePlaylistView(playlist);
   }
 
   handleDragStart(e) {
@@ -1337,7 +1533,7 @@ class PlaylistManager {
     playlist.tracks.splice(toIndex, 0, moved);
     this.persistPlaylistUpdate(playlist, result.isGlobal, result.globalList);
     this.refreshSidebar();
-    this.showPlaylist(playlistId);
+    this.refreshActivePlaylistView(playlist);
   }
 
   handleDragEnd(e) {
@@ -1503,10 +1699,12 @@ class PlaylistManager {
     
     const track = queue[trackIndex];
     const playlistCover = this.getPlaylistCover(playlist);
-    
+    const playlistDiscordCover = this.getPlaylistDiscordCover(playlist);
+
     const playlistInfo = {
       name: playlist.name,
       cover: playlistCover,
+      discordCover: playlistDiscordCover,
       id: playlist.id || playlist.globalId
     };
     
