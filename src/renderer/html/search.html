@@ -52,12 +52,12 @@
   <div class="search-categories" id="searchCategories">
     <h2><i class="fas fa-fire" style="color: var(--accent-primary); margin-right: 8px;"></i>Explorar</h2>
     <div class="category-grid">
-      <div class="category-card" data-search="musica popular 2026" role="button" tabindex="0" aria-label="Buscar Top Hits">
+      <div class="category-card" data-search="musica popular hits" role="button" tabindex="0" aria-label="Buscar Top Hits">
         <div class="category-bg"></div>
         <span class="category-name">Top Hits</span>
         <i class="fas fa-fire category-icon" aria-hidden="true"></i>
       </div>
-      <div class="category-card" data-search="reggaeton 2026" role="button" tabindex="0" aria-label="Buscar Reggaeton">
+      <div class="category-card" data-search="reggaeton hits" role="button" tabindex="0" aria-label="Buscar Reggaeton">
         <div class="category-bg"></div>
         <span class="category-name">Reggaeton</span>
         <i class="fas fa-music category-icon" aria-hidden="true"></i>
@@ -89,6 +89,12 @@
   <div class="search-results" id="searchResults" style="display: none;">
     <div class="search-results-header">
       <h2><i class="fas fa-list" style="color: var(--accent-primary); margin-right: 8px;"></i>Resultados</h2>
+      <div class="search-filter-pills" id="searchFilterPills" role="group" aria-label="Filtrar resultados">
+        <button type="button" class="search-filter-pill active" data-filter="all">Todo</button>
+        <button type="button" class="search-filter-pill" data-filter="music">Solo música</button>
+        <button type="button" class="search-filter-pill" data-filter="short">Cortas (&lt; 6m)</button>
+        <button type="button" class="search-filter-pill" data-filter="long">Sets / Mix (&gt; 6m)</button>
+      </div>
       <span class="results-count" id="resultsCount"></span>
     </div>
     
@@ -107,11 +113,14 @@
       <!-- Los resultados se cargarán aquí -->
     </div>
     
-    <!-- No results -->
+    <!-- No results / Error -->
     <div class="search-no-results" id="searchNoResults" style="display: none;">
       <i class="fas fa-search"></i>
-      <h3>No se encontraron resultados</h3>
-      <p>Intenta con otras palabras clave</p>
+      <h3 id="searchEmptyTitle">No se encontraron resultados</h3>
+      <p id="searchEmptyDesc">Intenta con otras palabras clave</p>
+      <button type="button" class="search-retry-btn hidden" id="searchRetryBtn">
+        <i class="fas fa-redo"></i> Reintentar búsqueda
+      </button>
     </div>
   </div>
 </div>
