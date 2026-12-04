@@ -1,7 +1,9 @@
 // Controles de la barra de título propia (la ventana principal no tiene marco nativo)
 const { ipcMain, BrowserWindow } = require('electron');
+const { isTrustedRenderer } = require('../utils/ipcSecurity');
 
 function windowFrom(event) {
+  if (!isTrustedRenderer(event)) return null;
   const win = BrowserWindow.fromWebContents(event.sender);
   return win && !win.isDestroyed() ? win : null;
 }
