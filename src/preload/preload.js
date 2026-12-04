@@ -282,6 +282,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => {
       ipcRenderer.removeListener('global-hotkey-triggered', handler);
     };
+  },
+
+  // ===== APP SETTINGS (Windows, Discord RPC, Audio EQ, DJ Crossfade) =====
+  getAppSettings: () => ipcRenderer.invoke('get-app-settings'),
+  setAppSetting: (key, value) => ipcRenderer.invoke('set-app-setting', { key, value }),
+  onAppSettingsChanged: (callback) => {
+    const handler = (event, settings) => callback(settings);
+    ipcRenderer.on('app-settings-changed', handler);
+    return () => {
+      ipcRenderer.removeListener('app-settings-changed', handler);
+    };
   }
 });
 
