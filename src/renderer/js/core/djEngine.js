@@ -522,16 +522,17 @@ class DJEngine {
   }
 
   // ⭐ Verificar si ya existe una playlist DJ del mismo tipo hoy
-  hasDJPlaylistToday(type) {
+  hasDJPlaylistToday(type, name = null) {
     const playlistManager = window.playlistManager;
     if (!playlistManager) return false;
 
     const global = playlistManager.getGlobalPlaylists?.() || [];
     const today = new Date().toISOString().slice(0, 10);
-    
-    return global.some(p => 
-      p.isDJGenerated && 
-      p.djType === type && 
+
+    return global.some(p =>
+      p.isDJGenerated &&
+      p.djType === type &&
+      (type !== 'artist_mix' || !name || p.name === name) &&
       p.createdAt?.slice(0, 10) === today
     );
   }
@@ -542,8 +543,8 @@ class DJEngine {
     const created = [];
 
     playlists.forEach(playlist => {
-      // Solo crear si no existe una del mismo tipo hoy
-      if (!this.hasDJPlaylistToday(playlist.type)) {
+      // Solo crear si no existe una del mismo tipo (y nombre en mixes de artista) hoy
+      if (!this.hasDJPlaylistToday(playlist.type, playlist.name)) {
         const result = this.createCommunityPlaylist(playlist);
         if (result) {
           created.push(result);
@@ -679,7 +680,7 @@ class DJEngine {
       .replace(/feat\.|ft\.|featuring/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-    const badWords = ['cover', 'karaoke', 'instrumental', 'remix', 'live', 'acoustic', 'sped', 'slowed', 'nightcore'];
+    const badWords = ['cover', 'karaoke', 'instrumental', 'sped', 'slowed', 'nightcore'];
     const buildFromHistory = (artist) => {
       const fromStats = this.artistStats[artist]?.tracks || [];
       const fromHistory = this.listenHistory
