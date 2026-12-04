@@ -257,6 +257,31 @@ class NowPlayingManager {
       this.clearQueue();
     });
 
+    // Cerrar panel de cola al hacer click fuera o presionar Escape
+    document.addEventListener('click', (e) => {
+      if (!this.queuePanel?.classList.contains('active')) return;
+      if (
+        e.target.closest('#npQueuePanel') ||
+        e.target.closest('#playerQueueBtn') ||
+        e.target.closest('#npQueue') ||
+        e.target.closest('.add-queue-card-btn') ||
+        e.target.closest('.library-card-add-queue') ||
+        e.target.closest('.add-queue-btn') ||
+        e.target.closest('.playlist-add-queue-btn') ||
+        e.target.closest('#trackContextMenu') ||
+        e.target.closest('#trackContextSubmenu')
+      ) {
+        return;
+      }
+      this.hideQueuePanel();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.queuePanel?.classList.contains('active')) {
+        this.hideQueuePanel();
+      }
+    });
+
     // Lyrics - toggle panel de letras
     this.lyricsBtn?.addEventListener('click', () => {
       Logger.debug('[NOW PLAYING] Lyrics button clicked');
@@ -1374,6 +1399,7 @@ class NowPlayingManager {
     if (!this.queuePanel) return;
     this.queuePanel.classList.add('active');
     this.queueBtn?.classList.add('active');
+    document.getElementById('playerQueueBtn')?.classList.add('active');
     this.renderQueue();
   }
 
@@ -1381,6 +1407,7 @@ class NowPlayingManager {
     if (!this.queuePanel) return;
     this.queuePanel.classList.remove('active');
     this.queueBtn?.classList.remove('active');
+    document.getElementById('playerQueueBtn')?.classList.remove('active');
   }
 
   renderQueue() {
@@ -1419,6 +1446,9 @@ class NowPlayingManager {
       const itemEl = document.createElement('div');
       itemEl.className = `np-queue-item ${isActive ? 'active' : ''}`;
       itemEl.dataset.index = index;
+      itemEl.tabIndex = 0;
+      itemEl.setAttribute('role', 'button');
+      itemEl.setAttribute('aria-label', `${track.title || 'Sin título'} — ${track.artist || track.channel || 'Artista desconocido'}`);
 
       // Intentar obtener una imagen bonita
       const videoId = track.videoId;
@@ -1560,6 +1590,7 @@ class NowPlayingManager {
       
       // Actualizar imágenes del carrusel lateral
       this.updateSideImages();
+      window.invalidateDjPreload?.();
     }
 
     // Re-renderizar cola
