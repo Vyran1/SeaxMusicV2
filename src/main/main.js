@@ -3,9 +3,12 @@ const { app, BrowserWindow, powerSaveBlocker } = require('electron');
 const path = require('path');
 const state = require('./state');
 const discordRPC = require('./services/discordRPC');
+const appSettings = require('./services/appSettings');
+const windowsIntegration = require('./services/windowsIntegration');
 const AppUpdater = require('./services/autoUpdater');
 const { createMainWindow } = require('./windows/mainWindow');
 const { createYouTubeWindow, setupDeclarativeAdBlocker } = require('./windows/youtubeWindow');
+const { shouldCheckForUpdates } = require('./utils/updatePolicy');
 
 // Evitar throttling en segundo plano (audio estable)
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -17,6 +20,10 @@ app.setPath('cache', cachePath);
 
 // Inicializar todos los listeners y canales de comunicación IPC
 require('./ipc/playerIpc');
+require('./ipc/djIpc');
+require('./ipc/pipAndPreviewIpc');
+require('./ipc/youtubeFeedsIpc');
+require('./ipc/youtubeSearchIpc');
 require('./ipc/favoritesIpc');
 require('./ipc/authIpc');
 require('./ipc/systemIpc');
@@ -49,6 +56,9 @@ function setupCSP() {
 
 // Ciclo de vida de la aplicación (Electron App Lifecycle)
 app.whenReady().then(() => {
+  // Migrar y abrir el perfil después de que safeStorage pueda usar el llavero del SO.
+  state.initializeSessionStore(logger);
+
   // Inicializar CSP
   setupCSP();
 
@@ -57,6 +67,7 @@ app.whenReady().then(() => {
 
   // Inicializar ventana principal
   createMainWindow();
+  windowsIntegration.initWindowsIntegration();
 
   // Métricas de CPU y memoria por proceso (solo --dev) para medir el trabajo en segundo plano
   if (process.argv.includes('--dev')) {
@@ -78,8 +89,37 @@ app.whenReady().then(() => {
   // Inicializar Auto-Updater
   state.appUpdater = new AppUpdater();
 
-  // Inicializar Discord Rich Presence
-  discordRPC.initialize();
+  // Inicializar Discord Rich Presence (según preferencias guardadas)
+  const initialSettings = appSettings.getAppSettings();
+  discordRPC.updateOptions({
+    showButtons: initialSettings.discordRpcButtons,
+    showPlaylist: initialSettings.discordRpcShowPlaylist
+  });
+  discordRPC.setSyncProvider(() => {
+    const info = state.lastVideoInfo;
+    if (!info || !info.title) return false;
+    const artist = info.channel || info.artist || 'YouTube';
+    const playlistInfo = global.currentPlaylistInfo;
+    const duration = state.lastTimeInfo?.duration || (typeof info.duration === 'number' ? info.duration : 0);
+    if (info.videoId) {
+      discordRPC.setVideoUrl(`https://www.youtube.com/watch?v=${info.videoId}`);
+    }
+    if (playlistInfo) {
+      const cover = playlistInfo.discordCover || playlistInfo.cover || null;
+      discordRPC.setPlaylistActivity(playlistInfo.name, info.title, artist, cover, duration, info.videoId || null);
+    } else {
+      const thumb = info.thumbnail || (info.videoId ? `https://i.ytimg.com/vi/${info.videoId}/hqdefault.jpg` : null);
+      discordRPC.setPlayingActivity(info.title, artist, thumb, duration, info.videoId || null);
+    }
+    if (state.lastTimeInfo) {
+      discordRPC.syncProgress(state.lastTimeInfo.currentTime, state.lastTimeInfo.duration, true);
+    }
+    if (!state.isPlaying) {
+      discordRPC.setPausedActivity();
+    }
+    return true;
+  });
+  discordRPC.setEnabled(initialSettings.discordRpcEnabled);
 
   // Crear ventana de YouTube activa automáticamente al iniciar
   if (!state.youtubeWindow || state.youtubeWindow.isDestroyed()) {
@@ -147,39 +187,8 @@ app.whenReady().then(() => {
   logger.debug('   Versión:', app.getVersion());
   logger.debug('========================================');
 
-  if (isDevMode) {
-    logger.debug('🔧 Modo desarrollo detectado - forzando modal de update');
-
-    // Notificar al renderer que se va a abrir el modal
-    setTimeout(() => {
-      if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-        state.mainWindow.webContents.send('update-modal-opened');
-      }
-    }, 500);
-
-    const showDevUpdateModal = () => {
-      setTimeout(() => {
-        if (state.appUpdater && typeof state.appUpdater.promptInstallUpdate === 'function') {
-          logger.debug('🔧 Mostrando modal de update en modo dev');
-          state.appUpdater.promptInstallUpdate({
-            version: '2.0.99-dev',
-            releaseNotes: [
-              { version: '2.0.99-dev', notes: '<ul><li>🚀 Modo desarrollador: ventana forzada</li><li>✨ Prueba de UI de updates</li><li>📝 Notas largas para probar el layout y el scroll en la ventana de actualización.</li></ul>', date: new Date().toISOString().slice(0, 10) },
-              { version: '2.0.98-dev', notes: '<ul><li>🐛 Corrección de bugs menores</li><li>⚡ Mejoras de rendimiento</li></ul>', date: '2026-01-30' },
-              { version: '2.0.97-dev', notes: '<ul><li>🎨 Nuevo diseño del modal</li><li>🔧 Ajustes de sincronización</li></ul>', date: '2026-01-29' }
-            ]
-          });
-        }
-      }, 3500);
-    };
-
-    if (state.mainWindow) {
-      if (state.mainWindow.webContents.isLoading()) {
-        state.mainWindow.webContents.once('did-finish-load', showDevUpdateModal);
-      } else {
-        showDevUpdateModal();
-      }
-    }
+  if (!shouldCheckForUpdates({ isDevMode, isPackaged })) {
+    logger.debug('🔧 Modo desarrollo: modal y búsqueda automática de actualizaciones desactivados');
   } else {
     logger.debug('🚀 MODO PRODUCCIÓN - Iniciando verificación de actualizaciones...');
 
@@ -257,6 +266,8 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  state.isQuitting = true;
+  windowsIntegration.destroyWindowsIntegration();
   if (state.powerSaveBlockerId !== null && powerSaveBlocker.isStarted(state.powerSaveBlockerId)) {
     powerSaveBlocker.stop(state.powerSaveBlockerId);
     state.powerSaveBlockerId = null;
