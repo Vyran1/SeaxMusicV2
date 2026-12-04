@@ -1,29 +1,25 @@
-/* ===== Barra lateral (estilo Apple Music) ===== */
+/* ===== Barra lateral estilo Windows 11 NavigationView ===== */
 .sidebar {
-  width: 240px;
-  padding: 20px 12px;
-  background: var(--material);
-  -webkit-backdrop-filter: var(--material-blur);
-  backdrop-filter: var(--material-blur);
-  border-right: 1px solid var(--separator);
-  box-shadow: none;
+  width: var(--sidebar-width);
+  padding: 16px 12px calc(var(--player-height) + 12px);
+  background: var(--surface-1);
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  transition: width var(--duration-base) var(--ease-standard), padding var(--duration-base) var(--ease-standard);
+  flex-shrink: 0;
+  transition:
+    width var(--duration-base) var(--ease-standard),
+    padding var(--duration-base) var(--ease-standard);
   z-index: 900;
 }
 
 .sidebar.collapsed {
-  width: 72px;
-  padding: 20px 8px;
+  width: var(--sidebar-collapsed);
+  padding: 16px 10px calc(var(--player-height) + 12px);
 }
 
 .sidebar.collapsed .sidebar-top {
   align-items: center;
-}
-
-.sidebar.collapsed .sidebar-toggle {
-  right: 4px;
 }
 
 .sidebar.collapsed .logo {
@@ -38,20 +34,38 @@
 
 .sidebar.collapsed .nav-menu {
   align-items: center;
+  width: 100%;
 }
 
 .sidebar.collapsed .nav-item {
   justify-content: center;
   padding: 0;
   width: 44px;
+  height: 40px;
+}
+
+.sidebar.collapsed .nav-item::before {
+  left: -10px;
 }
 
 .sidebar.collapsed .nav-item span {
   display: none;
 }
 
+.sidebar.collapsed .playlist-section h3 {
+  display: none;
+}
+
+.sidebar.collapsed .playlist-actions {
+  display: flex;
+  justify-content: center;
+}
+
 .sidebar.collapsed .playlist-item-row {
   justify-content: center;
+  padding: 0;
+  width: 44px;
+  margin: 0 auto;
 }
 
 .sidebar.collapsed .playlist-item span {
@@ -62,78 +76,77 @@
   display: none;
 }
 
-.sidebar.collapsed .sidebar-toggle i {
-  transform: rotate(180deg);
-}
-
 .sidebar-top {
   display: flex;
   flex-direction: column;
   position: relative;
 }
 
-.sidebar-toggle {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  cursor: pointer;
-  background: transparent;
-  color: var(--label-secondary);
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
-}
-
-.sidebar-toggle:hover {
-  background: var(--fill-hover);
-  color: var(--label-primary);
-}
-
 .logo {
-  margin-bottom: 20px;
-  padding: 0 10px;
+  margin-bottom: 18px;
+  padding: 4px 10px;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .logo img {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
   object-fit: cover;
+  box-shadow: var(--shadow-1);
+  flex-shrink: 0;
 }
 
 .logo span {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.02em;
   color: var(--label-primary);
 }
 
 .nav-menu {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-bottom: 20px;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 36px;
-  padding: 0 10px;
+  height: 38px;
+  padding: 0 12px;
   color: var(--label-secondary);
   text-decoration: none;
   border-radius: var(--radius-md);
   font-size: var(--text-body);
   font-weight: 500;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+/* Indicador vertical Windows Fluent para sección activa */
+.nav-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleY(0.5);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
 }
 
 .nav-item:hover {
@@ -144,7 +157,12 @@
 .nav-item.active {
   color: var(--label-primary);
   background: var(--fill-active);
-  box-shadow: none;
+  font-weight: 600;
+}
+
+.nav-item.active::before {
+  opacity: 1;
+  transform: scaleY(1);
 }
 
 .nav-item.active .icon {
@@ -152,61 +170,74 @@
 }
 
 .nav-item .icon {
-  font-size: 16px;
+  font-size: 15px;
   width: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+
+#playlistSidebarSlot {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .playlist-section {
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 8px 0 0;
+  padding: 4px 0 0;
   min-height: 0;
 }
 
 .playlist-section h3 {
-  font-size: var(--text-caption);
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   color: var(--label-tertiary);
-  margin: 0 10px 10px;
-  letter-spacing: 0.06em;
+  margin: 0 12px 8px;
+  letter-spacing: 0.08em;
 }
 
 .playlist-actions {
   margin-bottom: 8px;
 }
 
-/* Acción de texto (no un botón de color): más calma visual */
 .playlist-create-btn {
   width: 100%;
   height: 36px;
-  border: none;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 0 10px;
-  font-size: var(--text-body);
+  padding: 0 12px;
+  font-size: 13px;
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 10px;
   cursor: pointer;
+  color: var(--label-primary);
+  background: rgba(255, 255, 255, 0.03);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.playlist-create-btn i {
   color: var(--accent);
-  background: transparent;
-  box-shadow: none;
-  transition: background var(--duration-fast) var(--ease-standard);
+  font-size: 12px;
 }
 
 .playlist-create-btn:hover {
   background: var(--fill-hover);
-  transform: none;
-  box-shadow: none;
+  border-color: var(--border-default);
 }
 
 .sidebar.collapsed .playlist-create-btn {
   width: 44px;
+  height: 38px;
   padding: 0;
   justify-content: center;
 }
@@ -222,18 +253,30 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .playlist-item {
   padding: 0 10px;
-  height: 36px;
+  height: 40px;
   display: flex;
   align-items: center;
   color: var(--label-secondary);
   cursor: pointer;
   border-radius: var(--radius-md);
-  font-size: var(--text-body);
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.playlist-item span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .playlist-item:hover {
@@ -253,11 +296,16 @@
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: none;
+}
+
+.playlist-item-cover i {
+  font-size: 11px;
+  color: var(--label-tertiary);
 }
 
 .playlist-item-cover img {
@@ -267,7 +315,6 @@
   transform: none !important;
 }
 
-/* Collage en sidebar */
 .playlist-item-cover .playlist-cover-collage {
   width: 100%;
   height: 100%;
@@ -294,10 +341,10 @@
 }
 
 .playlist-sidebar-divider {
-  margin: 14px 10px 6px;
-  font-size: var(--text-caption);
+  margin: 14px 12px 6px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--label-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
