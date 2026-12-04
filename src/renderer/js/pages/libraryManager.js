@@ -9,7 +9,13 @@ class LibraryManager {
     this.draggedItem = null;
     this.draggedIndex = null;
     this.isLibraryActive = false;
-    
+    this.pageSize = 48;
+    this.visibleCount = 48;
+    this.displayedFavorites = [];
+    this.allFavorites = [];
+    this.filterTimer = null;
+    this.loadMoreObserver = null;
+
     this.init();
   }
   
@@ -94,6 +100,22 @@ class LibraryManager {
         window.playlistManager?.openModal?.();
       });
 
+      const importBtn = document.getElementById('playlistsImportBtn');
+      const importInput = document.getElementById('playlistsImportFile');
+      importBtn?.addEventListener('click', () => importInput?.click());
+      importInput?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            window.playlistManager?.importPlaylistFromJson?.(reader.result);
+          }
+          importInput.value = '';
+        };
+        reader.readAsText(file);
+      });
+
       if (window.playlistManager?.renderPlaylistsHome) {
         window.playlistManager.renderPlaylistsHome();
       } else if (window.libraryManager?.renderGlobalPlaylists) {
@@ -169,6 +191,12 @@ class LibraryManager {
             </div>
             <div class="library-list-body" id="libraryListBody"></div>
           </div>
+          <div class="library-load-more-wrap hidden" id="libraryLoadMoreWrap">
+            <button type="button" class="library-load-more-btn" id="libraryLoadMoreBtn">
+              <i class="fas fa-chevron-down"></i>
+              <span>Cargar más</span>
+            </button>
+          </div>
         </div>
         
         <div class="library-empty hidden" id="libraryEmpty">
@@ -216,15 +244,27 @@ class LibraryManager {
       });
     }
     
-    // Buscar en tiempo real
+    // Buscar en tiempo real (con debounce para bibliotecas grandes)
     const searchInput = document.getElementById('librarySearchInput');
     if (searchInput) {
       searchInput.value = this.currentQuery || '';
       searchInput.addEventListener('input', (e) => {
-        this.currentQuery = e.target.value;
-        this.filterFavorites(e.target.value.toLowerCase().trim());
+        const value = e.target.value;
+        this.currentQuery = value;
+        if (this.filterTimer) clearTimeout(this.filterTimer);
+        this.filterTimer = setTimeout(() => {
+          this.filterFavorites(value.toLowerCase().trim());
+        }, 120);
       });
     }
+
+    document.getElementById('libraryLoadMoreBtn')?.addEventListener('click', () => {
+      this.loadMoreItems();
+    });
+
+    this.setupDelegatedContainerEvents();
+    this.setupLoadMoreObserver();
+    this.switchView(this.currentView);
     
     // Play all
     const playAllBtn = document.getElementById('playAllLibrary');
@@ -371,8 +411,7 @@ class LibraryManager {
         const libraryPage = document.querySelector('.library-page');
         if (libraryPage) libraryPage.classList.remove('library-page-filtering');
         
-        this.renderGrid(favorites);
-        this.renderList(favorites);
+        this.renderFavoritesBatch(favorites, true);
       }
     }
 
@@ -381,31 +420,83 @@ class LibraryManager {
 
   filterFavorites(query) {
     if (!this.allFavorites) return;
-    
+
     const filtered = this.allFavorites.filter(fav => {
       const title = (fav.title || '').toLowerCase();
       const artist = (fav.artist || fav.channel || '').toLowerCase();
       return title.includes(query) || artist.includes(query);
     });
-    
+
     this.isFiltering = query.length > 0;
-    
+
     const libraryPage = document.querySelector('.library-page');
     if (libraryPage) {
-      if (this.isFiltering) {
-        libraryPage.classList.add('library-page-filtering');
-      } else {
-        libraryPage.classList.remove('library-page-filtering');
-      }
+      libraryPage.classList.toggle('library-page-filtering', this.isFiltering);
     }
-    
+
     const countEl = document.getElementById('libraryCount');
     if (countEl) {
       countEl.textContent = filtered.length;
     }
-    
-    this.renderGrid(filtered);
-    this.renderList(filtered);
+
+    this.renderFavoritesBatch(filtered, true);
+  }
+
+  renderFavoritesBatch(list, reset = false) {
+    this.displayedFavorites = Array.isArray(list) ? list : [];
+    if (reset) {
+      this.visibleCount = Math.min(this.pageSize, this.displayedFavorites.length);
+      this.renderGrid(this.displayedFavorites.slice(0, this.visibleCount), 0, true);
+      this.renderList(this.displayedFavorites.slice(0, this.visibleCount), 0, true);
+    }
+    this.updateLoadMoreControls();
+  }
+
+  loadMoreItems() {
+    if (!this.displayedFavorites.length) return;
+    const prevCount = this.visibleCount;
+    if (prevCount >= this.displayedFavorites.length) return;
+
+    this.visibleCount = Math.min(this.displayedFavorites.length, prevCount + this.pageSize);
+    const slice = this.displayedFavorites.slice(prevCount, this.visibleCount);
+    this.renderGrid(slice, prevCount, false);
+    this.renderList(slice, prevCount, false);
+    this.updateLoadMoreControls();
+  }
+
+  updateLoadMoreControls() {
+    const wrap = document.getElementById('libraryLoadMoreWrap');
+    const btn = document.getElementById('libraryLoadMoreBtn');
+    if (!wrap || !btn) return;
+    const remaining = Math.max(0, this.displayedFavorites.length - this.visibleCount);
+    if (remaining > 0) {
+      wrap.classList.remove('hidden');
+      const label = btn.querySelector('span');
+      if (label) {
+        label.textContent = `Cargar más (${remaining} restantes)`;
+      }
+    } else {
+      wrap.classList.add('hidden');
+    }
+  }
+
+  setupLoadMoreObserver() {
+    if (this.loadMoreObserver) {
+      this.loadMoreObserver.disconnect();
+      this.loadMoreObserver = null;
+    }
+    const wrap = document.getElementById('libraryLoadMoreWrap');
+    if (!wrap || typeof IntersectionObserver === 'undefined') return;
+    const root = document.querySelector('.content-area') || null;
+    this.loadMoreObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          this.loadMoreItems();
+        }
+      },
+      { root, rootMargin: '160px' }
+    );
+    this.loadMoreObserver.observe(wrap);
   }
 
   renderGlobalPlaylists() {
@@ -426,6 +517,9 @@ class LibraryManager {
     playlists.forEach(playlist => {
       const card = document.createElement('div');
       card.className = 'global-playlist-card';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `Playlist ${playlist.name}`);
       const liked = window.playlistManager.isPlaylistLiked(playlist);
       const coverHtml = window.playlistManager.getPlaylistCoverHtml(playlist, 'large');
       const creatorName = playlist.creator?.name || 'Usuario';
@@ -488,60 +582,69 @@ class LibraryManager {
     return sorted;
   }
   
-  renderGrid(favorites) {
-    const gridEl = document.getElementById('libraryGrid');
-    if (!gridEl) return;
-    
-    gridEl.innerHTML = favorites.map((fav, index) => {
-      // videoId va dentro de onerror (JS en atributo): solo caracteres válidos de ID de YouTube
-      const videoId = String(fav.videoId || '').replace(/[^\w-]/g, '');
-      const bgImage = window.escapeHtml(fav.thumbnail || `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`);
-      const fallbackImage = videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : './assets/img/icon.png';
-      const title = window.escapeHtml(fav.title);
-      return `
+  buildGridCardHtml(fav, index) {
+    const videoId = String(fav.videoId || '').replace(/[^\w-]/g, '');
+    const bgImage = window.escapeHtml(fav.thumbnail || `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`);
+    const fallbackImage = videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : './assets/img/icon.png';
+    const title = window.escapeHtml(fav.title);
+    const artist = window.escapeHtml(fav.artist || fav.channel) || 'Artista desconocido';
+    return `
       <div class="library-card"
            data-index="${index}"
            data-video-id="${videoId}"
+           tabindex="0"
+           role="button"
+           aria-label="${title || 'Sin título'} — ${artist}"
            style="--card-bg: url('${bgImage}');"
            draggable="true">
         <div class="library-card-drag" title="Arrastrar para reordenar">
           <i class="fas fa-grip-vertical"></i>
         </div>
-        <button class="library-card-remove" title="Quitar de biblioteca">
+        <button class="library-card-remove" title="Quitar de biblioteca" aria-label="Quitar de biblioteca">
           <i class="fas fa-times"></i>
         </button>
         <div class="library-card-image">
           <img src="${bgImage}"
                alt="${title}"
+               loading="lazy"
+               decoding="async"
                onerror="this.onerror=null; this.src='${fallbackImage}'; this.onerror=function(){this.src='./assets/img/icon.png'};">
-          <button class="library-card-play">
+          <button class="library-card-play" aria-label="Reproducir ${title || 'canción'}">
             <i class="fas fa-play"></i>
           </button>
-          <button class="library-card-add-queue" title="Añadir a la cola">
+          <button class="library-card-add-queue" title="Añadir a la cola" aria-label="Añadir a la cola">
             <i class="fas fa-plus"></i>
           </button>
         </div>
-        <div class="library-card-title" title="${title}">${window.escapeHtml(fav.title) || 'Sin título'}</div>
-        <div class="library-card-artist">${window.escapeHtml(fav.artist || fav.channel) || 'Artista desconocido'}</div>
+        <div class="library-card-title" title="${title}">${title || 'Sin título'}</div>
+        <div class="library-card-artist">${artist}</div>
       </div>
     `;
-    }).join('');
-    
-    this.setupGridDragAndDrop();
-    this.setupGridEvents();
   }
-  
-  renderList(favorites) {
-    const listBody = document.getElementById('libraryListBody');
-    if (!listBody) return;
-    
-    listBody.innerHTML = favorites.map((fav, index) => {
-      // videoId va dentro de onerror (JS en atributo): solo caracteres válidos de ID de YouTube
-      const videoId = String(fav.videoId || '').replace(/[^\w-]/g, '');
-      return `
+
+  renderGrid(favorites, startIndex = 0, replace = true) {
+    const gridEl = document.getElementById('libraryGrid');
+    if (!gridEl) return;
+
+    const html = favorites.map((fav, offset) => this.buildGridCardHtml(fav, startIndex + offset)).join('');
+    if (replace) {
+      gridEl.innerHTML = html;
+    } else {
+      gridEl.insertAdjacentHTML('beforeend', html);
+    }
+  }
+
+  buildListItemHtml(fav, index) {
+    const videoId = String(fav.videoId || '').replace(/[^\w-]/g, '');
+    const title = window.escapeHtml(fav.title);
+    const artist = window.escapeHtml(fav.artist || fav.channel) || 'Artista desconocido';
+    return `
       <div class="library-list-item"
            data-index="${index}"
            data-video-id="${videoId}"
+           tabindex="0"
+           role="button"
+           aria-label="${title || 'Sin título'} — ${artist}"
            draggable="true">
         <div class="list-col-drag" title="Arrastrar para reordenar">
           <i class="fas fa-grip-vertical"></i>
@@ -550,66 +653,128 @@ class LibraryManager {
         <div class="list-col-title">
           <div class="list-item-image">
             <img src="${window.escapeHtml(fav.thumbnail || `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`)}"
-                 alt="${window.escapeHtml(fav.title)}"
+                 alt="${title}"
+                 loading="lazy"
+                 decoding="async"
                  onerror="this.onerror=null; this.src='https://i.ytimg.com/vi/${videoId}/hqdefault.jpg'; this.onerror=function(){this.src='./assets/img/icon.png'};">
           </div>
           <div class="list-item-info">
-            <span class="list-item-name">${window.escapeHtml(fav.title) || 'Sin título'}</span>
+            <span class="list-item-name">${title || 'Sin título'}</span>
           </div>
         </div>
-        <div class="list-col-artist">${window.escapeHtml(fav.artist || fav.channel) || 'Artista desconocido'}</div>
+        <div class="list-col-artist">${artist}</div>
         <div class="list-col-duration">${fav.duration || '--:--'}</div>
         <div class="list-col-actions">
-          <button class="list-action-btn add-queue-btn" title="Añadir a la cola">
+          <button class="list-action-btn add-queue-btn" title="Añadir a la cola" aria-label="Añadir a la cola">
             <i class="fas fa-plus"></i>
           </button>
-          <button class="list-action-btn remove-btn" title="Quitar de biblioteca">
+          <button class="list-action-btn remove-btn" title="Quitar de biblioteca" aria-label="Quitar de biblioteca">
             <i class="fas fa-trash-alt"></i>
           </button>
         </div>
       </div>
     `;
-    }).join('');
+  }
 
-    this.setupListDragAndDrop();
-    this.setupListEvents();
+  renderList(favorites, startIndex = 0, replace = true) {
+    const listBody = document.getElementById('libraryListBody');
+    if (!listBody) return;
+
+    const html = favorites.map((fav, offset) => this.buildListItemHtml(fav, startIndex + offset)).join('');
+    if (replace) {
+      listBody.innerHTML = html;
+    } else {
+      listBody.insertAdjacentHTML('beforeend', html);
+    }
   }
-  
-  setupGridDragAndDrop() {
-    const cards = document.querySelectorAll('.library-card');
-    
-    cards.forEach(card => {
-      card.addEventListener('dragstart', (e) => this.handleDragStart(e, 'grid'));
-      card.addEventListener('dragend', (e) => this.handleDragEnd(e));
-      card.addEventListener('dragover', (e) => this.handleDragOver(e));
-      card.addEventListener('dragleave', (e) => this.handleDragLeave(e));
-      card.addEventListener('drop', (e) => this.handleDrop(e, 'grid'));
-    });
+
+  setupDelegatedContainerEvents() {
+    const gridEl = document.getElementById('libraryGrid');
+    const listBody = document.getElementById('libraryListBody');
+
+    if (gridEl) {
+      gridEl.addEventListener('click', (e) => {
+        const card = e.target.closest('.library-card');
+        if (!card) return;
+        const videoId = card.dataset.videoId;
+        if (e.target.closest('.library-card-remove')) {
+          e.stopPropagation();
+          this.removeFromLibrary(videoId);
+          return;
+        }
+        if (e.target.closest('.library-card-add-queue')) {
+          e.stopPropagation();
+          this.addFavoriteToQueueById(videoId);
+          return;
+        }
+        if (e.target.closest('.library-card-play') || !e.target.closest('.library-card-drag')) {
+          this.playTrack(videoId);
+        }
+      });
+
+      gridEl.addEventListener('dragstart', (e) => this.handleDragStart(e, 'grid'));
+      gridEl.addEventListener('dragend', () => this.handleDragEnd());
+      gridEl.addEventListener('dragover', (e) => this.handleDragOver(e));
+      gridEl.addEventListener('dragleave', (e) => this.handleDragLeave(e));
+      gridEl.addEventListener('drop', (e) => this.handleDrop(e, 'grid'));
+    }
+
+    if (listBody) {
+      listBody.addEventListener('click', (e) => {
+        const item = e.target.closest('.library-list-item');
+        if (!item) return;
+        const videoId = item.dataset.videoId;
+        if (e.target.closest('.remove-btn')) {
+          e.stopPropagation();
+          this.removeFromLibrary(videoId);
+          return;
+        }
+        if (e.target.closest('.add-queue-btn')) {
+          e.stopPropagation();
+          this.addFavoriteToQueueById(videoId);
+          return;
+        }
+        if (!e.target.closest('.list-col-drag')) {
+          this.playTrack(videoId);
+        }
+      });
+
+      listBody.addEventListener('dragstart', (e) => this.handleDragStart(e, 'list'));
+      listBody.addEventListener('dragend', () => this.handleDragEnd());
+      listBody.addEventListener('dragover', (e) => this.handleDragOver(e));
+      listBody.addEventListener('dragleave', (e) => this.handleDragLeave(e));
+      listBody.addEventListener('drop', (e) => this.handleDrop(e, 'list'));
+    }
   }
-  
-  setupListDragAndDrop() {
-    const items = document.querySelectorAll('.library-list-item');
-    
-    items.forEach(item => {
-      item.addEventListener('dragstart', (e) => this.handleDragStart(e, 'list'));
-      item.addEventListener('dragend', (e) => this.handleDragEnd(e));
-      item.addEventListener('dragover', (e) => this.handleDragOver(e));
-      item.addEventListener('dragleave', (e) => this.handleDragLeave(e));
-      item.addEventListener('drop', (e) => this.handleDrop(e, 'list'));
-    });
+
+  async addFavoriteToQueueById(videoId) {
+    if (!videoId || !window.addToQueue) return;
+    let source = this.allFavorites;
+    if (!source || source.length === 0) {
+      if (window.electronAPI?.getFavorites) {
+        source = await window.electronAPI.getFavorites();
+      } else {
+        source = window.appState?.favorites || [];
+      }
+    }
+    const track = source.find(f => f.videoId === videoId);
+    if (track) {
+      window.addToQueue(track);
+    }
   }
   
   handleDragStart(e, viewType) {
-    if (this.isFiltering) {
+    if (this.isFiltering || this.sortBy !== 'custom') {
       e.preventDefault();
       return;
     }
     this.draggedItem = e.target.closest(viewType === 'grid' ? '.library-card' : '.library-list-item');
-    this.draggedIndex = parseInt(this.draggedItem.dataset.index);
-    
+    if (!this.draggedItem) return;
+    this.draggedIndex = parseInt(this.draggedItem.dataset.index, 10);
+
     this.draggedItem.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', this.draggedIndex);
+    e.dataTransfer.setData('text/plain', String(this.draggedIndex));
   }
   
   handleDragEnd() {
@@ -660,7 +825,7 @@ class LibraryManager {
     // Recargar vista
     this.loadFavorites();
   }
-  
+
   async reorderFavorites(fromIndex, toIndex) {
     try {
       let favorites = [];
@@ -689,98 +854,7 @@ class LibraryManager {
       console.error('[LIBRARY] Error reordenando:', e);
     }
   }
-  
-  setupGridEvents() {
-    // Play buttons
-    document.querySelectorAll('.library-card-play').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const card = btn.closest('.library-card');
-        this.playTrack(card.dataset.videoId);
-      });
-    });
-    
-    // Card click (play)
-    document.querySelectorAll('.library-card').forEach(card => {
-      card.addEventListener('click', (e) => {
-        if (!e.target.closest('.library-card-remove') && 
-            !e.target.closest('.library-card-drag') && 
-            !e.target.closest('.library-card-add-queue')) {
-          this.playTrack(card.dataset.videoId);
-        }
-      });
-    });
-    
-    // Remove buttons
-    document.querySelectorAll('.library-card-remove').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const card = btn.closest('.library-card');
-        this.removeFromLibrary(card.dataset.videoId);
-      });
-    });
 
-    // Add to Queue buttons
-    document.querySelectorAll('.library-card-add-queue').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const card = btn.closest('.library-card');
-        const videoId = card.dataset.videoId;
-        let favorites = [];
-        if (window.electronAPI && window.electronAPI.getFavorites) {
-          favorites = await window.electronAPI.getFavorites();
-        } else if (window.appState && window.appState.favorites) {
-          favorites = window.appState.favorites;
-        }
-        const track = favorites.find(f => f.videoId === videoId);
-        if (track && window.addToQueue) {
-          window.addToQueue(track);
-        }
-      });
-    });
-  }
-  
-  setupListEvents() {
-    // Row click (play)
-    document.querySelectorAll('.library-list-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        if (!e.target.closest('.remove-btn') && 
-            !e.target.closest('.add-queue-btn') && 
-            !e.target.closest('.list-col-drag')) {
-          this.playTrack(item.dataset.videoId);
-        }
-      });
-    });
-    
-    // Remove buttons
-    document.querySelectorAll('.library-list-item .remove-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const item = btn.closest('.library-list-item');
-        this.removeFromLibrary(item.dataset.videoId);
-      });
-    });
-
-    // Add to Queue buttons
-    document.querySelectorAll('.library-list-item .add-queue-btn').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const item = btn.closest('.library-list-item');
-        const videoId = item.dataset.videoId;
-        let favorites = [];
-        if (window.electronAPI && window.electronAPI.getFavorites) {
-          favorites = await window.electronAPI.getFavorites();
-        } else if (window.appState && window.appState.favorites) {
-          favorites = window.appState.favorites;
-        }
-        const track = favorites.find(f => f.videoId === videoId);
-        if (track && window.addToQueue) {
-          window.addToQueue(track);
-        }
-      });
-    });
-  }
-  
   async playTrack(videoId, setQueueFromHere = true) {
     Logger.debug('[LIBRARY] Reproduciendo:', videoId);
     
