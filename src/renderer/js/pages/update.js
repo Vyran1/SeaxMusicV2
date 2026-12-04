@@ -146,7 +146,9 @@ function renderSidebar(versions, selectedIdx) {
   list.innerHTML = '';
 
   versions.forEach((v, i) => {
-    const item = document.createElement('div');
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.setAttribute('aria-label', `Ver versión ${v.version}, ${v.date || 'fecha no disponible'}`);
     item.className = 'version-item' + (i === selectedIdx ? ' selected' : '');
 
     const badge = i === 0 ? '<span class="badge-new">NUEVO</span>' : '';
@@ -163,10 +165,16 @@ function renderSidebar(versions, selectedIdx) {
 function renderMainPanel(v) {
   const title = document.getElementById('main-version-title');
   const date = document.getElementById('main-version-date');
+  const currentVersion = document.getElementById('current-version');
   const changelog = document.getElementById('main-changelog');
 
   if (title) title.textContent = `Versión v${v.version}`;
   if (date) date.textContent = v.date || 'Publicado recientemente';
+  if (currentVersion) {
+    currentVersion.textContent = window.updateCurrentVersion
+      ? `Versión instalada: ${window.updateCurrentVersion}`
+      : '';
+  }
   if (changelog) {
     changelog.innerHTML = v.notes && v.notes.trim() ? v.notes : '<p>Mejoras de rendimiento y correcciones de errores.</p>';
   }
@@ -184,6 +192,7 @@ function handleUpdateInfo(info) {
   console.log('📦 [UPDATE-UI] Datos recibidos:', info);
 
   versions = normalizeReleaseNotes(info.releaseNotes, info.version);
+  window.updateCurrentVersion = info.currentVersion || '';
 
   if (!versions.find(v => v.version === info.version)) {
     versions.unshift({
