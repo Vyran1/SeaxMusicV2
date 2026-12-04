@@ -2,22 +2,22 @@ const logger = require('../utils/logger');
 const { ipcMain } = require('electron');
 const state = require('../state');
 const { createLoginWindow } = require('../windows/loginWindow');
+const { isTrustedRenderer } = require('../utils/ipcSecurity');
+const { sanitizeProfile } = require('../services/profileStore');
 
-// En dev mode, limpiar datos de sesión anterior para testing
-if (process.argv.includes('--dev')) {
-  logger.debug('[DEV] Dev mode: Limpiando datos de sesión anterior del store...');
-  try {
-    state.sessionStore.clear();
-    logger.debug('[SESSION] Datos de sesión anterior borrados del store');
-  } catch (error) {
-    console.error('Error limpiando datos del store:', error);
-  }
+function isYouTubeWindowSender(event) {
+  const windows = [state.youtubeWindow, state.loginWindow, state.djWindow, ...state.backendWindows];
+  return windows.some(win => win && !win.isDestroyed() && win.webContents === event?.sender);
 }
 
 // IPC Handler: Save user data
 ipcMain.handle('save-user-data', async (event, userData) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
+  if (!userData || typeof userData !== 'object' || Array.isArray(userData)) {
+    return { success: false, error: 'Datos de usuario no válidos' };
+  }
   try {
-    state.sessionStore.set(userData);
+    state.sessionStore.set(sanitizeProfile(userData));
     return { success: true };
   } catch (error) {
     console.error('Error saving user data via electron-store:', error);
@@ -26,9 +26,11 @@ ipcMain.handle('save-user-data', async (event, userData) => {
 });
 
 // IPC Handler: Load user data
-ipcMain.handle('load-user-data', async () => {
+ipcMain.handle('load-user-data', async (event) => {
+  if (!isTrustedRenderer(event)) return null;
   try {
-    const data = state.sessionStore.store;
+    const data = sanitizeProfile(state.sessionStore.store);
+    state.sessionStore.set(data);
     if (data && Object.keys(data).length > 0) {
       return data;
     }
@@ -40,7 +42,8 @@ ipcMain.handle('load-user-data', async () => {
 });
 
 // IPC Handler: Clear user data
-ipcMain.handle('clear-user-data', async () => {
+ipcMain.handle('clear-user-data', async (event) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
   try {
     state.sessionStore.clear();
     return { success: true };
@@ -52,6 +55,8 @@ ipcMain.handle('clear-user-data', async () => {
 
 // ⭐ Handler de login - usar datos ya extraídos por backend-preload.js
 ipcMain.on('youtube-login-success', (event, userInfo) => {
+  if (!isYouTubeWindowSender(event)) return;
+  if (!userInfo || typeof userInfo !== 'object' || typeof userInfo.isLoggedIn !== 'boolean') return;
   // Evitar procesar múltiples veces
   if (state.loginProcessed) {
     logger.debug('[LOGIN] Login ya procesado, ignorando...');
@@ -113,7 +118,8 @@ ipcMain.on('youtube-login-success', (event, userInfo) => {
   }, 120000); // 2 minutos
 });
 
-ipcMain.on('youtube-logout-success', () => {
+ipcMain.on('youtube-logout-success', (event) => {
+  if (!isYouTubeWindowSender(event)) return;
   logger.debug('[LOGOUT] YouTube logout detectado');
 
   // ⭐ Resetear flag de login para permitir nuevo login
@@ -131,7 +137,8 @@ ipcMain.on('youtube-logout-success', () => {
 });
 
 // ⭐ CORRECCIÓN: Logout mejorado
-ipcMain.handle('logout-youtube', async () => {
+ipcMain.handle('logout-youtube', async (event) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
   try {
     logger.debug('[LOGOUT] Iniciando logout de YouTube...');
 
@@ -172,7 +179,8 @@ ipcMain.handle('logout-youtube', async () => {
 });
 
 // IPC Handler: Get YouTube login status
-ipcMain.handle('get-youtube-login-status', async () => {
+ipcMain.handle('get-youtube-login-status', async (event) => {
+  if (!isTrustedRenderer(event)) return { isLoggedIn: false };
   try {
     if (state.youtubeWindow && !state.youtubeWindow.isDestroyed()) {
       const loginStatusScript = `
@@ -213,7 +221,8 @@ ipcMain.handle('get-youtube-login-status', async () => {
 });
 
 // IPC Handler: Force check login status
-ipcMain.handle('force-check-youtube-login', async () => {
+ipcMain.handle('force-check-youtube-login', async (event) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
   try {
     if (state.youtubeWindow && !state.youtubeWindow.isDestroyed()) {
       const checkScript = `
@@ -234,7 +243,8 @@ ipcMain.handle('force-check-youtube-login', async () => {
 });
 
 // ⭐ CORRECCIÓN CRÍTICA: Ventana de login separada que comparte sesión
-ipcMain.handle('open-youtube-login-window', async () => {
+ipcMain.handle('open-youtube-login-window', async (event) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
   createLoginWindow();
   return { success: true };
 });
