@@ -11,9 +11,14 @@ class SearchManager {
     this.currentResults = [];
     this.continuation = null;
     this.isLoadingMore = false;
+    this.activeSearchId = 0;
+    this.activeFilter = 'all';
+    this.searchCache = new Map();
+    this.CACHE_TTL_MS = 5 * 60 * 1000;
+    this.CACHE_MAX_ENTRIES = 25;
     this.RECENT_SEARCHES_KEY = 'seaxmusic_recent_searches';
     this.MAX_RECENT = 8;
-    
+
     this.init();
   }
 
@@ -44,11 +49,14 @@ class SearchManager {
     this.renderRecentSearches();
   }
 
-  renderRecentSearches() {
+  renderRecentSearches(filterText = '') {
     const container = document.getElementById('searchRecent');
     const list = document.getElementById('searchRecentList');
     if (!container || !list) return;
-    const searches = this.getRecentSearches();
+    const normalizedFilter = String(filterText || '').trim().toLowerCase();
+    const searches = this.getRecentSearches().filter(q =>
+      !normalizedFilter || q.toLowerCase().includes(normalizedFilter)
+    );
     if (searches.length === 0) {
       container.style.display = 'none';
       return;
@@ -185,6 +193,12 @@ class SearchManager {
         <div class="search-results" id="searchResults" style="display: none;">
           <div class="search-results-header">
             <h2><i class="fas fa-list" style="color: var(--accent-primary); margin-right: 8px;"></i>Resultados</h2>
+            <div class="search-filter-pills" id="searchFilterPills" role="group" aria-label="Filtrar resultados">
+              <button type="button" class="search-filter-pill active" data-filter="all">Todo</button>
+              <button type="button" class="search-filter-pill" data-filter="music">Solo música</button>
+              <button type="button" class="search-filter-pill" data-filter="short">Cortas (&lt; 6m)</button>
+              <button type="button" class="search-filter-pill" data-filter="long">Sets / Mix (&gt; 6m)</button>
+            </div>
             <span class="results-count" id="resultsCount"></span>
           </div>
           <div class="search-loading" id="searchLoading" style="display: none;">
@@ -196,8 +210,11 @@ class SearchManager {
           <div class="search-results-grid" id="searchResultsGrid"></div>
           <div class="search-no-results" id="searchNoResults" style="display: none;">
             <i class="fas fa-search"></i>
-            <h3>No se encontraron resultados</h3>
-            <p>Intenta con otras palabras clave</p>
+            <h3 id="searchEmptyTitle">No se encontraron resultados</h3>
+            <p id="searchEmptyDesc">Intenta con otras palabras clave</p>
+            <button type="button" class="search-retry-btn hidden" id="searchRetryBtn">
+              <i class="fas fa-redo"></i> Reintentar búsqueda
+            </button>
           </div>
         </div>
       </div>
@@ -225,24 +242,39 @@ class SearchManager {
         }
       });
       
-      // Mostrar/ocultar botón de limpiar
+      // Mostrar/ocultar botón de limpiar y filtrar búsquedas recientes en vivo
       this.searchInput.addEventListener('input', () => {
         if (searchClearBtn) {
           searchClearBtn.style.display = this.searchInput.value ? 'flex' : 'none';
         }
+        const searchResults = document.getElementById('searchResults');
+        if (!searchResults || searchResults.style.display === 'none') {
+          this.renderRecentSearches(this.searchInput.value);
+        }
       });
-      
+
       // Show recent searches on focus (only when no active results)
       this.searchInput.addEventListener('focus', () => {
         const searchResults = document.getElementById('searchResults');
         if (!searchResults || searchResults.style.display === 'none') {
-          this.renderRecentSearches();
+          this.renderRecentSearches(this.searchInput.value);
         }
       });
-      
-      // Focus automático
+
       setTimeout(() => this.searchInput.focus(), 100);
     }
+
+    document.querySelectorAll('.search-filter-pill[data-filter]').forEach(pill => {
+      pill.addEventListener('click', () => {
+        this.setFilter(pill.dataset.filter || 'all');
+      });
+    });
+
+    document.getElementById('searchRetryBtn')?.addEventListener('click', () => {
+      if (this.currentQuery) {
+        this.performSearch(this.currentQuery, { bypassCache: true });
+      }
+    });
     
     // Botón de buscar
     if (searchSubmitBtn) {
@@ -282,22 +314,115 @@ class SearchManager {
   
   // ===== SEARCH LOGIC =====
 
-  async performSearch(query) {
+  getCachedResults(query) {
+    const key = query.toLowerCase();
+    const cached = this.searchCache.get(key);
+    if (!cached) return null;
+    if (Date.now() - cached.savedAt > this.CACHE_TTL_MS) {
+      this.searchCache.delete(key);
+      return null;
+    }
+    return cached;
+  }
+
+  setCachedResults(query, videos, continuation) {
+    const key = query.toLowerCase();
+    if (this.searchCache.size >= this.CACHE_MAX_ENTRIES) {
+      const oldestKey = this.searchCache.keys().next().value;
+      if (oldestKey) this.searchCache.delete(oldestKey);
+    }
+    this.searchCache.set(key, {
+      videos: [...videos],
+      continuation: continuation || null,
+      savedAt: Date.now()
+    });
+  }
+
+  setFilter(mode) {
+    this.activeFilter = mode || 'all';
+    document.querySelectorAll('.search-filter-pill[data-filter]').forEach(pill => {
+      pill.classList.toggle('active', pill.dataset.filter === this.activeFilter);
+    });
+    if (this.currentResults.length > 0) {
+      this.renderFilteredResults();
+    }
+  }
+
+  getFilteredResults() {
+    if (window.SearchFilters?.filterSearchVideos) {
+      return window.SearchFilters.filterSearchVideos(this.currentResults, this.activeFilter);
+    }
+    return this.currentResults;
+  }
+
+  renderFilteredResults() {
+    const filtered = this.getFilteredResults();
+    const resultsCount = document.getElementById('resultsCount');
+    const searchNoResults = document.getElementById('searchNoResults');
+    const searchResultsGrid = document.getElementById('searchResultsGrid');
+
+    if (resultsCount) {
+      resultsCount.textContent =
+        this.activeFilter === 'all'
+          ? `${this.currentResults.length} resultados para "${this.currentQuery}"`
+          : `${filtered.length} de ${this.currentResults.length} resultados para "${this.currentQuery}"`;
+    }
+
+    if (filtered.length === 0) {
+      if (searchResultsGrid) searchResultsGrid.innerHTML = '';
+      if (searchNoResults) {
+        this.showEmptyState({
+          isError: false,
+          customTitle: 'Sin coincidencias en este filtro',
+          customDesc: 'Prueba cambiar el filtro a "Todo" o cargar más resultados'
+        });
+      }
+      return;
+    }
+
+    if (searchNoResults) searchNoResults.style.display = 'none';
+    this.displaySearchResults(filtered);
+  }
+
+  showEmptyState({ isError = false, message = '', customTitle = '', customDesc = '' } = {}) {
+    const searchNoResults = document.getElementById('searchNoResults');
+    const titleEl = document.getElementById('searchEmptyTitle');
+    const descEl = document.getElementById('searchEmptyDesc');
+    const retryBtn = document.getElementById('searchRetryBtn');
+    if (!searchNoResults) return;
+
+    if (titleEl) {
+      titleEl.textContent = customTitle || (isError ? 'Error de conexión' : 'No se encontraron resultados');
+    }
+    if (descEl) {
+      descEl.textContent =
+        customDesc ||
+        (isError
+          ? (message || 'No se pudo conectar con YouTube. Verifica tu red e inténtalo de nuevo.')
+          : 'Intenta con otras palabras clave');
+    }
+    if (retryBtn) {
+      retryBtn.classList.toggle('hidden', !isError);
+    }
+    searchNoResults.style.display = 'flex';
+  }
+
+  async performSearch(query, { bypassCache = false } = {}) {
     query = query?.trim();
     if (!query) {
       console.warn('🔍 Search query is empty');
       return;
     }
 
+    const requestId = ++this.activeSearchId;
     Logger.debug('🔍 Buscando en SeaxMusic:', query);
     this.currentQuery = query;
     this.currentResults = [];
     this.continuation = null;
-    
-    // Guardar en búsquedas recientes
+    this.isLoadingMore = false;
+
     this.saveRecentSearch(query);
-    
-    // Mostrar sección de resultados y ocultar categorías/recent
+
     const searchResults = document.getElementById('searchResults');
     const searchCategories = document.getElementById('searchCategories');
     const searchRecent = document.getElementById('searchRecent');
@@ -305,48 +430,60 @@ class SearchManager {
     const searchResultsGrid = document.getElementById('searchResultsGrid');
     const searchNoResults = document.getElementById('searchNoResults');
     const resultsCount = document.getElementById('resultsCount');
-    
+
     if (searchCategories) searchCategories.style.display = 'none';
     if (searchRecent) searchRecent.style.display = 'none';
     if (searchResults) searchResults.style.display = 'block';
-    if (searchLoading) searchLoading.style.display = 'flex';
     if (searchResultsGrid) searchResultsGrid.innerHTML = '';
     if (searchNoResults) searchNoResults.style.display = 'none';
 
+    if (!bypassCache) {
+      const cached = this.getCachedResults(query);
+      if (cached) {
+        if (searchLoading) searchLoading.style.display = 'none';
+        this.continuation = cached.continuation;
+        this.currentResults = [...cached.videos];
+        this.renderFilteredResults();
+        return;
+      }
+    }
+
+    if (searchLoading) searchLoading.style.display = 'flex';
+
     try {
-      // Buscar en YouTube via IPC
       if (window.electronAPI && window.electronAPI.searchYouTube) {
         const response = await window.electronAPI.searchYouTube(query);
-        
+        if (requestId !== this.activeSearchId) return;
+
         if (searchLoading) searchLoading.style.display = 'none';
-        
+
         if (response.success && response.videos && response.videos.length > 0) {
           Logger.debug('✅ Resultados encontrados:', response.videos.length);
-          if (resultsCount) {
-            resultsCount.textContent = `${response.videos.length} resultados para "${query}"`;
-          }
           this.continuation = response.continuation || null;
           this.currentResults = response.videos;
-          this.displaySearchResults(response.videos);
+          this.setCachedResults(query, response.videos, response.continuation);
+          this.renderFilteredResults();
         } else {
           Logger.debug('❌ No se encontraron resultados');
-          if (searchNoResults) searchNoResults.style.display = 'flex';
+          this.showEmptyState({ isError: false });
           if (resultsCount) resultsCount.textContent = `Sin resultados para "${query}"`;
         }
       } else {
-        // Fallback: Abrir YouTube directamente
+        if (requestId !== this.activeSearchId) return;
         Logger.debug('⚠️ API de búsqueda no disponible, abriendo YouTube...');
         if (searchLoading) searchLoading.style.display = 'none';
-        
+
         const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
         if (window.electronAPI && window.electronAPI.openYouTubeWindow) {
           await window.electronAPI.openYouTubeWindow(youtubeSearchUrl, query, 'Resultados de búsqueda');
         }
       }
     } catch (error) {
+      if (requestId !== this.activeSearchId) return;
       console.error('❌ Error en búsqueda:', error);
       if (searchLoading) searchLoading.style.display = 'none';
-      if (searchNoResults) searchNoResults.style.display = 'flex';
+      if (resultsCount) resultsCount.textContent = `Error buscando "${query}"`;
+      this.showEmptyState({ isError: true, message: error?.message });
     }
   }
   
@@ -374,6 +511,8 @@ class SearchManager {
 
   async loadMore() {
     if (this.isLoadingMore || !this.continuation) return;
+    const requestId = this.activeSearchId;
+    const querySnapshot = this.currentQuery;
     this.isLoadingMore = true;
 
     const loadMoreBtn = document.querySelector('.search-load-more-btn');
@@ -385,10 +524,16 @@ class SearchManager {
     try {
       if (window.electronAPI && window.electronAPI.searchYouTubeMore) {
         const response = await window.electronAPI.searchYouTubeMore(this.continuation);
+        if (requestId !== this.activeSearchId) return;
         if (response.success && response.videos?.length > 0) {
           this.continuation = response.continuation || null;
           this.currentResults.push(...response.videos);
-          this.appendSearchResults(response.videos);
+          this.setCachedResults(querySnapshot, this.currentResults, this.continuation);
+          if (this.activeFilter === 'all') {
+            this.appendSearchResults(response.videos);
+          } else {
+            this.renderFilteredResults();
+          }
         } else {
           this.continuation = null;
         }
@@ -396,10 +541,13 @@ class SearchManager {
     } catch (error) {
       console.error('Error cargando más resultados:', error);
       this.continuation = null;
+    } finally {
+      if (requestId === this.activeSearchId) {
+        this.isLoadingMore = false;
+      }
     }
 
-    this.isLoadingMore = false;
-    if (loadMoreBtn) {
+    if (requestId === this.activeSearchId && loadMoreBtn) {
       if (this.continuation) {
         loadMoreBtn.innerHTML = '<i class="fas fa-chevron-down"></i> Cargar más resultados';
         loadMoreBtn.disabled = false;
@@ -430,6 +578,9 @@ class SearchManager {
     const card = document.createElement('div');
     card.className = 'music-card search-result-card';
     card.dataset.videoId = video.videoId || '';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${video.title || 'Sin título'} — ${video.channel || video.artist || 'SeaxMusic'}`);
 
     const artistName = video.channel || video.artist || 'SeaxMusic';
     const videoTitle = video.title || 'Sin título';
@@ -453,8 +604,15 @@ class SearchManager {
     imageWrap.className = 'card-image';
     const overlay = document.createElement('div');
     overlay.className = 'card-overlay';
-    overlay.innerHTML = '<button class="play-card-btn"><i class="fas fa-play"></i></button><button class="add-queue-card-btn" title="Añadir a la cola"><i class="fas fa-plus"></i></button>';
+    overlay.innerHTML = '<button class="play-card-btn" aria-label="Reproducir"><i class="fas fa-play"></i></button><button class="add-queue-card-btn" title="Añadir a la cola" aria-label="Añadir a la cola"><i class="fas fa-plus"></i></button>';
     imageWrap.append(image, overlay);
+    if (videoId && window.favoritesManager?.isFavorite?.(videoId)) {
+      const favBadge = document.createElement('span');
+      favBadge.className = 'search-fav-badge';
+      favBadge.title = 'En tus favoritos';
+      favBadge.innerHTML = '<i class="fas fa-heart"></i>';
+      imageWrap.appendChild(favBadge);
+    }
     if (video.duration) {
       const duration = document.createElement('span');
       duration.className = 'card-duration';
