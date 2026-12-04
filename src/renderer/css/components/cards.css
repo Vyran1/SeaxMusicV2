@@ -1,92 +1,314 @@
-/* ===== Tarjetas (estilo Apple Music) ===== */
+/* ===== Sistema unificado de tarjetas (Windows Obsidian Studio) ===== */
 
-/* Tarjeta de música: fondo plano, hover sutil, sin sombras ni zoom */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 18px;
+}
+
 .music-card,
-.search-result-card {
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-lg);
-  box-shadow: none;
-  transition: background var(--duration-fast) var(--ease-standard);
+.search-result-card,
+.global-playlist-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 12px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.music-card::before,
+.music-card::after,
+.search-result-card::before,
+.search-result-card::after {
+  display: none;
 }
 
 .music-card:hover,
-.search-result-card:hover {
-  background: var(--fill-hover);
-  transform: none;
-  box-shadow: none;
+.search-result-card:hover,
+.global-playlist-card:hover {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+  transform: translateY(-2px);
 }
 
+/* Contenedor cuadrado de portada */
 .card-image,
-.library-card-image,
 .search-result-card .card-image,
-.music-card .card-image {
+.music-card .card-image,
+.global-playlist-cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: var(--radius-lg);
-  box-shadow: none;
+  background: var(--surface-3);
+  margin-bottom: 12px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-1);
+}
+
+.card-image .card-img,
+.search-result-card .card-img,
+.music-card .card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  position: absolute;
+  inset: 0;
+  transform: scale(var(--art-zoom));
+  transition: transform 0.35s var(--ease-standard), filter var(--duration-fast) var(--ease-standard);
+}
+
+.music-card:hover .card-img,
+.search-result-card:hover .card-img {
+  transform: scale(calc(var(--art-zoom) + 0.03));
+}
+
+.global-playlist-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: none !important;
+}
+
+.global-playlist-cover .playlist-cover-collage {
+  width: 100%;
+  height: 100%;
+}
+
+/* Overlay sobre carátula: Play en esquina inferior derecha + botón cola arriba derecha */
+.card-overlay,
+.search-result-card .card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.52) 100%);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+  pointer-events: none;
+}
+
+.music-card:hover .card-overlay,
+.search-result-card:hover .card-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.play-card-btn {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  border: none;
+  color: var(--accent-on);
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-2);
+  transform: translateY(6px) scale(0.92);
+  opacity: 0;
+  transition:
+    transform var(--duration-base) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+
+.play-card-btn i {
+  margin-left: 2px;
+}
+
+.music-card:hover .play-card-btn,
+.search-result-card:hover .play-card-btn {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+.play-card-btn:hover {
+  background: var(--accent-hover);
+  transform: scale(1.08) !important;
+}
+
+.play-card-btn:active {
+  transform: scale(0.94) !important;
+}
+
+/* Botón añadir a la cola */
+.add-queue-card-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: rgba(14, 14, 18, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-default);
+  color: var(--label-primary);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+  z-index: 15;
+}
+
+.search-result-card:hover .add-queue-card-btn,
+.music-card:hover .add-queue-card-btn,
+.dj-playlist-card:hover .add-queue-card-btn,
+.playlist-card:hover .add-queue-card-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.add-queue-card-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+  transform: scale(1.06);
+}
+
+.add-queue-card-btn:active {
+  transform: scale(0.94);
+}
+
+/* Duración y badges sobre portada */
+.card-duration {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(9, 9, 11, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--label-primary);
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.card-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(9, 9, 11, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--label-primary);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Metadatos de tarjeta */
+.card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .card-title {
-  font-size: var(--text-body);
+  font-size: 14px;
   font-weight: 600;
   color: var(--label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
 }
 
 .card-artist {
-  font-size: var(--text-caption);
+  font-size: 12px;
   color: var(--label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
 }
 
-/* Estado vacío: superficie plana con borde discreto */
+.placeholder-card {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.placeholder-card:hover {
+  transform: none;
+  background: var(--surface-1);
+}
+
+/* Estado vacío */
 .empty-state-card {
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
-  padding: var(--space-2xl) var(--space-lg);
+  gap: 10px;
+  padding: 36px 24px;
   background: var(--surface-1);
   border-radius: var(--radius-xl);
-  border: 1px solid var(--separator);
+  border: 1px dashed var(--border-default);
   text-align: center;
 }
 
 .empty-state-card i {
-  font-size: 32px;
+  font-size: 28px;
   color: var(--label-tertiary);
 }
 
 .empty-state-card p {
   color: var(--label-secondary);
-  font-size: var(--text-body);
+  font-size: 14px;
   margin: 0;
 }
 
-/* Acción principal: botón de acento sólido, sin degradado */
 .create-playlist-cta {
-  margin-top: var(--space-sm);
-  padding: 8px 18px;
+  margin-top: 6px;
+  padding: 9px 18px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-on);
   border: none;
   border-radius: var(--radius-full);
-  font-size: var(--text-body);
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: background var(--duration-fast) var(--ease-standard);
-  box-shadow: none;
+  transition: background var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
 
 .create-playlist-cta:hover {
   background: var(--accent-hover);
-  transform: none;
-  box-shadow: none;
+  transform: translateY(-1px);
 }
 
-/* Tarjeta de playlist en el inicio */
+/* Tarjeta de playlist en inicio */
 .playlist-home-card .playlist-card-cover {
   position: relative;
   display: flex;
@@ -106,67 +328,101 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform: none !important;
 }
 
-/* Etiqueta sobre la portada (número de canciones) */
-.card-badge {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  background: rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: var(--label-primary);
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-caption);
-  font-weight: 600;
-}
-
-/* Botón de añadir a la cola: aparece al pasar el mouse, acento sólido al hover */
-.add-queue-card-btn {
+/* Tarjetas comunitarias y likes */
+.global-like-btn {
   position: absolute;
   top: 10px;
   right: 10px;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background: rgba(20, 20, 22, 0.78);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border: none;
-  color: var(--label-primary);
-  font-size: 13px;
-  cursor: pointer;
+  border: 1px solid var(--border-default);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(9, 9, 11, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--label-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all var(--duration-fast) var(--ease-standard);
   opacity: 0;
-  transform: scale(0.92);
-  transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
-  box-shadow: none;
-  z-index: 15;
 }
 
-.search-result-card:hover .add-queue-card-btn,
-.music-card:hover .add-queue-card-btn,
-.dj-playlist-card:hover .add-queue-card-btn,
-.playlist-card:hover .add-queue-card-btn {
+.global-playlist-card:hover .global-like-btn {
   opacity: 1;
-  transform: scale(1);
 }
 
-.add-queue-card-btn:hover {
-  background: var(--accent);
-  color: #fff;
-  transform: scale(1.06);
-  box-shadow: none;
+.global-like-btn:hover {
+  transform: scale(1.08);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
-.add-queue-card-btn:active {
-  transform: scale(0.94);
+.global-like-btn.liked {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  opacity: 1;
 }
 
-.add-queue-card-btn i {
-  transition: none;
+.global-like-count {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-primary);
+  background: rgba(9, 9, 11, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.global-playlist-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.global-playlist-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.global-playlist-creator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--label-secondary);
+}
+
+.global-playlist-creator .creator-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-3);
+  font-size: 9px;
+}
+
+.global-playlist-creator .creator-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: none !important;
 }
