@@ -3,16 +3,20 @@
   <div class="playlists-hero">
     <div class="playlists-hero-bg"></div>
     <div class="playlists-hero-content">
-      <div class="hero-mark">
-        <span class="hero-chip">Tu espacio creativo</span>
-        <div class="hero-icon"><i class="fas fa-layer-group"></i></div>
-      </div>
       <div class="playlists-hero-text">
+        <div class="hero-mark" style="margin-bottom: 10px;">
+          <span class="hero-chip">Tu espacio creativo</span>
+          <div class="hero-icon"><i class="fas fa-layer-group"></i></div>
+        </div>
         <span class="home-hero-greeting">Playlists</span>
         <h1>Tu biblioteca de playlists</h1>
         <p>Crea, comparte y escucha tus listas con tu propio estilo.</p>
       </div>
       <div class="playlists-hero-actions">
+        <button class="playlist-action-btn ghost" id="playlistsImportBtn" title="Importar playlist desde JSON">
+          <i class="fas fa-file-import"></i> Importar JSON
+        </button>
+        <input type="file" id="playlistsImportFile" accept=".json,application/json" style="display: none;">
         <button class="playlist-action-btn primary" id="playlistsCreateBtn">
           <i class="fas fa-plus"></i> Nueva playlist
         </button>
