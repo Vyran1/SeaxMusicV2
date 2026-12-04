@@ -103,6 +103,9 @@ class ConfigManager {
     const savedTheme = localStorage.getItem(this.themeKey) || 'rojo';
     this.updateSelectedSwatch(savedTheme);
 
+    // Vincular controles de Windows, Audio EQ y DJ Mix
+    this.bindAppSettingsConfig();
+
     // Vincular controles de atajos de teclado
     this.bindHotkeysConfig();
   }
@@ -136,16 +139,21 @@ class ConfigManager {
 
     const theme = this.themes[themeName] || this.themes.rojo;
     const root = document.documentElement;
+    const [r, g, b] = theme.rgb.split(',').map((s) => Number(s.trim()));
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const accentOn = luminance > 0.66 ? '#09090b' : '#FFFFFF';
+
+    root.style.setProperty('--accent', theme.primary);
     root.style.setProperty('--accent-primary', theme.primary);
-    root.style.setProperty('--accent-hover',   theme.hover);
-    root.style.setProperty('--accent-dark',     theme.dark);
-    root.style.setProperty('--accent-rgb',      theme.rgb);
-    root.style.setProperty('--accent-soft',     `rgba(${theme.rgb}, 0.14)`);
-    root.style.setProperty('--accent-border',   `rgba(${theme.rgb}, 0.28)`);
+    root.style.setProperty('--accent-hover', theme.hover);
+    root.style.setProperty('--accent-dark', theme.dark);
+    root.style.setProperty('--accent-rgb', theme.rgb);
+    root.style.setProperty('--accent-on', accentOn);
+    root.style.setProperty('--accent-soft', `rgba(${theme.rgb}, 0.14)`);
+    root.style.setProperty('--accent-border', `rgba(${theme.rgb}, 0.28)`);
 
     // Resetear variables de aura al color fijo elegido
-    const [r, g, b] = theme.rgb.split(',').map(s => s.trim());
-    root.style.setProperty('--aura-glow',  `rgba(${r}, ${g}, ${b}, 0.14)`);
+    root.style.setProperty('--aura-glow', `rgba(${r}, ${g}, ${b}, 0.14)`);
     root.style.setProperty('--aura-color', `rgba(${r}, ${g}, ${b}, 0.07)`);
   }
 
@@ -572,6 +580,124 @@ class ConfigManager {
     this.statusMsgTimer = setTimeout(() => {
       msg.classList.remove('show');
     }, 4000);
+  }
+
+  async bindAppSettingsConfig() {
+    const eqLabels = {
+      flat: 'Plano',
+      bass: 'Bass Boost',
+      vocal: 'Voz Nítida',
+      electronic: 'Electrónica',
+      acoustic: 'Acústico'
+    };
+
+    const trayToggle = document.getElementById('toggleMinimizeToTray');
+    const rpcToggle = document.getElementById('toggleDiscordRpc');
+    const rpcButtonsToggle = document.getElementById('toggleDiscordButtons');
+    const rpcPlaylistToggle = document.getElementById('toggleDiscordShowPlaylist');
+    const rpcSubsettings = document.getElementById('discordRpcSubsettings');
+    const eqButtons = document.querySelectorAll('.eq-preset-pill[data-eq]');
+    const eqLabelEl = document.getElementById('eqPresetActiveLabel');
+    const crossfadeSlider = document.getElementById('djCrossfadeSlider');
+    const crossfadeValueEl = document.getElementById('djCrossfadeValue');
+
+    const applyUiSettings = (settings = {}) => {
+      if (trayToggle && typeof settings.minimizeToTray === 'boolean') {
+        trayToggle.checked = settings.minimizeToTray;
+      }
+      if (rpcToggle && typeof settings.discordRpcEnabled === 'boolean') {
+        rpcToggle.checked = settings.discordRpcEnabled;
+        rpcSubsettings?.classList.toggle('disabled', !settings.discordRpcEnabled);
+      }
+      if (rpcButtonsToggle && typeof settings.discordRpcButtons === 'boolean') {
+        rpcButtonsToggle.checked = settings.discordRpcButtons;
+      }
+      if (rpcPlaylistToggle && typeof settings.discordRpcShowPlaylist === 'boolean') {
+        rpcPlaylistToggle.checked = settings.discordRpcShowPlaylist;
+      }
+      const preset = settings.eqPreset || 'flat';
+      eqButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.eq === preset);
+      });
+      if (eqLabelEl) {
+        eqLabelEl.textContent = eqLabels[preset] || 'Plano';
+      }
+      if (crossfadeSlider && typeof settings.djCrossfadeMs === 'number') {
+        crossfadeSlider.value = String(settings.djCrossfadeMs);
+        if (crossfadeValueEl) {
+          crossfadeValueEl.textContent = `${(settings.djCrossfadeMs / 1000).toFixed(1)} s`;
+        }
+      }
+    };
+
+    if (window.electronAPI?.getAppSettings) {
+      try {
+        const res = await window.electronAPI.getAppSettings();
+        if (res?.success && res.settings) {
+          applyUiSettings(res.settings);
+        }
+      } catch {
+        // usar defaults
+      }
+    }
+
+    trayToggle?.addEventListener('change', async (e) => {
+      const enabled = !!e.target.checked;
+      await window.electronAPI?.setAppSetting?.('minimizeToTray', enabled);
+      window.showNotification?.(
+        enabled
+          ? 'Minimizar a la bandeja activado'
+          : 'SeaxMusic se cerrará por completo al pulsar X'
+      );
+    });
+
+    rpcToggle?.addEventListener('change', async (e) => {
+      const enabled = !!e.target.checked;
+      rpcSubsettings?.classList.toggle('disabled', !enabled);
+      await window.electronAPI?.setAppSetting?.('discordRpcEnabled', enabled);
+      window.showNotification?.(
+        enabled ? 'Discord Rich Presence activado' : 'Discord Rich Presence desactivado'
+      );
+    });
+
+    rpcButtonsToggle?.addEventListener('change', async (e) => {
+      const enabled = !!e.target.checked;
+      await window.electronAPI?.setAppSetting?.('discordRpcButtons', enabled);
+    });
+
+    rpcPlaylistToggle?.addEventListener('change', async (e) => {
+      const enabled = !!e.target.checked;
+      await window.electronAPI?.setAppSetting?.('discordRpcShowPlaylist', enabled);
+    });
+
+    eqButtons.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const preset = btn.dataset.eq || 'flat';
+        applyUiSettings({
+          minimizeToTray: trayToggle?.checked,
+          discordRpcEnabled: rpcToggle?.checked,
+          eqPreset: preset,
+          djCrossfadeMs: Number(crossfadeSlider?.value || 6000)
+        });
+        await window.electronAPI?.setAppSetting?.('eqPreset', preset);
+        window.showNotification?.(`Ecualizador: ${eqLabels[preset] || preset}`);
+      });
+    });
+
+    crossfadeSlider?.addEventListener('input', (e) => {
+      const ms = Number(e.target.value || 6000);
+      if (crossfadeValueEl) {
+        crossfadeValueEl.textContent = `${(ms / 1000).toFixed(1)} s`;
+      }
+      if (window.appState) {
+        window.appState.djMixCrossfadeMs = ms;
+      }
+    });
+
+    crossfadeSlider?.addEventListener('change', async (e) => {
+      const ms = Number(e.target.value || 6000);
+      await window.electronAPI?.setAppSetting?.('djCrossfadeMs', ms);
+    });
   }
 
   // Utilidad pública: ¿está activo el modo "Del álbum"?
