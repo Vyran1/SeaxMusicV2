@@ -21,6 +21,8 @@ function createLoginWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
       preload: path.join(__dirname, '../../preload/scripts/login-preload.js'),
       partition: 'persist:youtube', // ⭐ Misma partition = misma sesión
       backgroundThrottling: false
