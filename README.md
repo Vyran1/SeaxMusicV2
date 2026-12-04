@@ -1,7 +1,7 @@
 # 🎵 SeaxMusic V3 — The Immersive Desktop Player
 
-![Version](https://img.shields.io/badge/version-3.0.9-E13838?style=for-the-badge)
-![Electron](https://img.shields.io/badge/Electron-121212?style=for-the-badge&logo=electron)
+![Version](https://img.shields.io/badge/version-3.4.0-E13838?style=for-the-badge)
+![Electron](https://img.shields.io/badge/Electron-45-121212?style=for-the-badge&logo=electron)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 
 **SeaxMusic V3** es una experiencia musical de escritorio de alta fidelidad, diseñada para ofrecer una inmersión visual y sonora total. Utilizando un motor híbrido basado en YouTube y Electron, combina la vasta biblioteca de la web con una interfaz premium, fluida y totalmente reactiva al audio.
@@ -69,6 +69,8 @@ SeaxMusicV2/
 
 ## 🚀 Instalación y Desarrollo
 
+SeaxMusic es una aplicación de escritorio para Windows, macOS y Linux. No ofrece versiones móviles ni para TV.
+
 Para ejecutar SeaxMusic en tu entorno local:
 
 1. **Instalar dependencias:**
@@ -85,6 +87,17 @@ Para ejecutar SeaxMusic en tu entorno local:
    ```bash
    npm run dev
    ```
+
+Antes de enviar cambios, ejecuta las pruebas y el análisis estático:
+
+```bash
+npm test
+npm run lint
+```
+
+## 🔐 Datos y privacidad
+
+La sesión de YouTube se conserva en el almacenamiento persistente de Electron para que el usuario no tenga que iniciar sesión cada vez. El perfil de la aplicación, favoritos, playlists y preferencias también se guardan localmente. La app consulta YouTube para reproducción y búsqueda, LRCLIB para letras, GitHub para actualizaciones y Discord cuando Rich Presence está habilitado. Las contraseñas no se guardan en el perfil de SeaxMusic. Consulta la [guía de datos locales, privacidad y eliminación](docs/PRIVACIDAD.md).
 
 ---
 
