@@ -1,7 +1,10 @@
 const logger = require('../utils/logger');
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
+const { fileURLToPath } = require('url');
 const state = require('../state');
+const appSettings = require('../services/appSettings');
+const windowsIntegration = require('../services/windowsIntegration');
 
 function createMainWindow() {
   state.mainWindow = new BrowserWindow({
@@ -9,7 +12,7 @@ function createMainWindow() {
     height: 900,
     minWidth: 800,
     minHeight: 600,
-    backgroundColor: '#0d0d0f',
+    backgroundColor: '#09090b',
     // Sin marco nativo: la app dibuja su propia barra de título (renderer/index.html).
     // thickFrame mantiene el borde para redimensionar en Windows.
     frame: false,
@@ -18,11 +21,31 @@ function createMainWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
       preload: path.join(__dirname, '../../preload/preload.js'),
       backgroundThrottling: false
     },
     autoHideMenuBar: true
   });
+
+  // La interfaz es contenido local: nunca permitir navegación remota ni popups.
+  state.mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const allowLocalAppNavigation = (event, targetUrl) => {
+    let target;
+    try {
+      target = new URL(targetUrl);
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    const expectedPath = path.resolve(__dirname, '../../renderer/index.html');
+    if (target.protocol !== 'file:' || path.resolve(fileURLToPath(target)) !== expectedPath) {
+      event.preventDefault();
+    }
+  };
+  state.mainWindow.webContents.on('will-navigate', allowLocalAppNavigation);
+  state.mainWindow.webContents.on('will-redirect', allowLocalAppNavigation);
 
   state.mainWindow.loadFile(path.join(__dirname, '../../renderer/index.html'));
 
@@ -43,6 +66,18 @@ function createMainWindow() {
   };
   ['show', 'hide', 'minimize', 'restore'].forEach((evt) => {
     state.mainWindow.on(evt, broadcastVisibility);
+  });
+
+  state.mainWindow.on('ready-to-show', () => windowsIntegration.updateThumbarButtons());
+  state.mainWindow.on('show', () => windowsIntegration.updateThumbarButtons());
+  state.mainWindow.on('restore', () => windowsIntegration.updateThumbarButtons());
+
+  state.mainWindow.on('close', (event) => {
+    if (!state.isQuitting && appSettings.getAppSetting('minimizeToTray')) {
+      event.preventDefault();
+      state.mainWindow?.hide();
+      windowsIntegration.updateTrayMenu();
+    }
   });
 
   state.mainWindow.on('closed', () => {
