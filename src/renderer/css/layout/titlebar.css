@@ -1,44 +1,58 @@
-/* ===== Barra de título propia (ventana sin marco nativo) ===== */
+/* ===== Barra de título nativa Windows 11 (ventana sin marco) ===== */
 .titlebar {
-  flex: 0 0 32px;
-  height: 32px;
+  flex: 0 0 var(--titlebar-height);
+  height: var(--titlebar-height);
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   background: var(--surface-0);
-  border-bottom: 1px solid var(--separator);
+  border-bottom: 1px solid var(--border-subtle);
   -webkit-app-region: drag;
   user-select: none;
   position: relative;
-  z-index: 2000;
+  z-index: 2500;
 }
 
 .titlebar-drag {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: 12px;
+  gap: 10px;
+  padding-left: 14px;
   flex: 1;
   min-width: 0;
 }
 
 .titlebar-logo {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
   object-fit: cover;
+  flex-shrink: 0;
 }
 
 .titlebar-title {
-  font-size: var(--text-caption);
+  font-size: 12px;
   font-weight: 600;
-  color: var(--label-secondary);
-  letter-spacing: 0;
+  color: var(--label-primary);
+  letter-spacing: -0.01em;
 }
 
-/* Los controles no arrastran la ventana */
+.titlebar-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--label-tertiary);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+}
+
+/* Botones de ventana estándar Windows 11 (46px ancho x altura completa) */
 .titlebar-controls {
   display: flex;
+  align-items: stretch;
   height: 100%;
   -webkit-app-region: no-drag;
 }
@@ -49,17 +63,49 @@
   border: none;
   background: transparent;
   color: var(--label-secondary);
-  font-size: 11px;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.titlebar-btn svg {
+  width: 10px;
+  height: 10px;
+  display: block;
 }
 
 .titlebar-btn:hover {
-  background: var(--fill-hover);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--label-primary);
 }
 
+.titlebar-btn:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .titlebar-close:hover {
-  background: #e81123;
+  background: #c42b1c;
   color: #ffffff;
+}
+
+.titlebar-close:active {
+  background: #a52417;
+  color: #ffffff;
+}
+
+/* Alternar icono Maximizar vs Restaurar */
+.titlebar-btn .icon-restore {
+  display: none;
+}
+
+.titlebar-btn.is-maximized .icon-maximize {
+  display: none;
+}
+
+.titlebar-btn.is-maximized .icon-restore {
+  display: block;
 }
