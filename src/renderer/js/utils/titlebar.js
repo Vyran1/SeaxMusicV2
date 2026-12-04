@@ -1,16 +1,19 @@
-// Controles de la barra de título propia (la ventana principal no tiene marco nativo)
+// Controles de la barra de título propia (estilo Windows 11 sin marco nativo)
 (function () {
   const api = window.electronAPI && window.electronAPI.windowControls;
   if (!api) return;
 
   const maxBtn = document.getElementById('tbMaximize');
-  const maxIcon = maxBtn ? maxBtn.querySelector('i') : null;
 
-  // Icono y etiqueta según el estado real de la ventana
   const syncMaximizeState = async () => {
-    const maximized = await api.isMaximized();
-    if (maxIcon) maxIcon.className = maximized ? 'far fa-clone' : 'far fa-square';
-    if (maxBtn) maxBtn.setAttribute('aria-label', maximized ? 'Restaurar' : 'Maximizar');
+    try {
+      const maximized = await api.isMaximized();
+      if (maxBtn) {
+        maxBtn.classList.toggle('is-maximized', !!maximized);
+        maxBtn.setAttribute('aria-label', maximized ? 'Restaurar' : 'Maximizar');
+        maxBtn.title = maximized ? 'Restaurar' : 'Maximizar';
+      }
+    } catch {}
   };
 
   const toggleMaximize = async () => {
@@ -22,7 +25,6 @@
   maxBtn?.addEventListener('click', toggleMaximize);
   document.getElementById('tbClose')?.addEventListener('click', () => api.close());
 
-  // Doble clic en la barra (fuera de los botones) maximiza o restaura
   document.getElementById('titlebar')?.addEventListener('dblclick', (event) => {
     if (!event.target.closest('.titlebar-controls')) toggleMaximize();
   });
