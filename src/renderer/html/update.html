@@ -20,7 +20,7 @@
           <span class="logo-subtitle">Actualización</span>
         </div>
       </div>
-      <div class="version-list" id="version-list">
+      <div class="version-list" id="version-list" role="group" aria-label="Versiones recientes">
         <!-- JS inyectará aquí -->
       </div>
       <div class="sidebar-note">Mejorando tu experiencia musical con cada versión.</div>
@@ -28,28 +28,29 @@
     <main class="update-content">
       <div class="content-scroll">
         <header class="update-header">
-          <span class="update-badge">Nueva versión disponible</span>
+          <span class="update-badge"><span class="update-badge-dot"></span>Nueva versión disponible</span>
           <h1 id="main-version-title">v2.3.0</h1>
           <p id="main-version-date" class="main-version-date"></p>
+          <p id="current-version" class="current-version"></p>
         </header>
         
-        <section class="changelog-card">
-          <span class="section-label">Notas de la versión</span>
-          <div id="main-changelog" class="main-changelog">
+        <section class="changelog-card" aria-labelledby="release-notes-title">
+          <span class="section-label" id="release-notes-title">Novedades de esta versión</span>
+          <div id="main-changelog" class="main-changelog" aria-live="polite">
             Cargando notas...
           </div>
         </section>
 
-        <section class="commit-section">
-          <span class="section-label">Cambios recientes</span>
+        <section class="commit-section" aria-labelledby="recent-changes-title">
+          <span class="section-label" id="recent-changes-title">Cambios recientes</span>
           <div class="commit-list" id="commit-list"></div>
         </section>
       </div>
 
       <div class="update-actions-fixed">
-        <span id="commit-count" class="action-help">Calculando cambios...</span>
-        <button id="later-btn" class="secondary">Más tarde</button>
-        <button id="install-btn" class="primary">Actualizar ahora</button>
+        <span id="commit-count" class="action-help" aria-live="polite">Calculando cambios...</span>
+        <button id="later-btn" class="secondary" type="button">Más tarde</button>
+        <button id="install-btn" class="primary" type="button">Instalar actualización</button>
       </div>
     </main>
   </div>
