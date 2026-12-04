@@ -1,18 +1,18 @@
-/* update.css: Versión Ultra-Compatible y Premium */
+/* update.css — Windows 11 Obsidian Studio */
 
 :root {
---accent-primary: #FF1E1E;
---accent-hover: #FF4B4B;
---accent-dark: #D70000;
---accent-rgb: 255, 30, 30;
---accent-soft: rgba(255, 30, 30, 0.14);
---accent-border: rgba(255, 30, 30, 0.28);
---bg-modal: #121216;
---bg-sidebar: #18181e;
---glass-border: rgba(255, 255, 255, 0.1);
---text-main: #ffffff;
---text-dim: #b3b3b3;
---panel-bg: rgba(255, 255, 255, 0.05);
+  --accent-primary: #E62E45;
+  --accent-hover: #F4485E;
+  --accent-dark: #BA1C30;
+  --accent-rgb: 230, 46, 69;
+  --accent-soft: rgba(230, 46, 69, 0.14);
+  --accent-border: rgba(230, 46, 69, 0.28);
+  --bg-modal: #09090b;
+  --bg-sidebar: #111114;
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --text-main: #F5F5F7;
+  --text-dim: rgba(235, 235, 245, 0.68);
+  --panel-bg: rgba(255, 255, 255, 0.04);
 }
 
 * {
@@ -23,42 +23,37 @@
 body {
   margin: 0;
   padding: 0;
-  background: #000;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg-modal);
+  font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text-main);
   width: 900px;
   height: 520px;
   overflow: hidden;
   display: block;
+  -webkit-font-smoothing: antialiased;
 }
 
 .update-launcher-modal {
   display: flex;
   width: 900px;
   height: 520px;
-  background: var(--bg-modal);
+  background: radial-gradient(ellipse at 85% 0%, rgba(var(--accent-rgb), 0.11), transparent 46%), var(--bg-modal);
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--glass-border);
-}
-
-/* Soporte para blur si el sistema lo permite */
-@supports (backdrop-filter: blur(20px)) {
-  .update-launcher-modal {
-    background: rgba(18, 18, 22, 0.95);
-    backdrop-filter: blur(20px);
-  }
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.65);
 }
 
 /* Sidebar */
 .update-sidebar {
-  width: 280px;
-  min-width: 280px;
+  width: 268px;
+  min-width: 268px;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
-  padding: 30px 20px;
+  padding: 24px 18px 20px;
   position: relative;
   z-index: 5;
 }
@@ -66,64 +61,90 @@ body {
 .logo {
   display: flex;
   align-items: center;
-  gap: 15px;
-  margin-bottom: 30px;
+  gap: 12px;
+  margin-bottom: 24px;
 }
 
 .logo img {
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   display: block;
 }
 
 .logo-title {
   display: block;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 .logo-subtitle {
   display: block;
-  font-size: 0.85rem;
-  color: var(--accent-primary);
+  font-size: 0.8rem;
+  color: var(--accent-hover);
   font-weight: 600;
 }
 
 .version-list {
   flex: 1;
   overflow-y: auto;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 
 .version-item {
-  padding: 15px;
+  width: 100%;
+  display: block;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  padding: 12px 14px;
   border-radius: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   cursor: pointer;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid transparent;
-  transition: all 0.2s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .version-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.version-item:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .version-item.selected {
-  background: rgba(var(--accent-rgb), 0.15);
+  background: rgba(var(--accent-rgb), 0.14);
   border-color: var(--accent-primary);
+}
+
+button.version-item {
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  font-size: 0.95rem;
+  line-height: 1.3;
 }
 
 .ver-main {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
 .ver-date {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-dim);
+}
+
+.sidebar-note {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  line-height: 1.45;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-border);
 }
 
 /* Content */
@@ -139,61 +160,91 @@ body {
 .content-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 40px;
-  padding-bottom: 100px;
+  padding: 32px 36px 104px;
 }
 
 .update-header {
-  margin-bottom: 30px;
+  margin-bottom: 22px;
 }
 
 #main-version-title {
-  font-size: 2.5rem;
-  font-weight: 900;
-  margin: 5px 0;
-  color: #fff;
+  font-size: 2.3rem;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin: 6px 0;
+  color: var(--text-main);
 }
 
 .update-badge {
-  color: var(--accent-primary);
+  color: var(--accent-hover);
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.changelog-card, .commit-section {
-  background: rgba(255, 255, 255, 0.03);
+.update-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.75);
+}
+
+.main-version-date {
+  color: var(--text-main);
+  font-size: 0.9rem;
+  margin: 6px 0 0;
+}
+
+.current-version {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  margin: 4px 0 0;
+}
+
+.changelog-card,
+.commit-section {
+  background: #111114;
   border: 1px solid var(--glass-border);
-  border-radius: 15px;
-  padding: 20px;
-  margin-bottom: 20px;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
 }
 
 .section-label {
-  color: var(--accent-primary);
+  color: var(--accent-hover);
   font-weight: 700;
-  font-size: 0.85rem;
-  margin-bottom: 15px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 12px;
   display: block;
 }
 
 .main-changelog {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   line-height: 1.6;
-  color: #e0e0e0;
+  color: #e4e4e7;
   word-wrap: break-word;
 }
 
-.main-changelog h1, .main-changelog h2, .main-changelog h3 {
-  color: var(--accent-primary);
+.main-changelog h1,
+.main-changelog h2,
+.main-changelog h3 {
+  color: var(--accent-hover);
   font-weight: 700;
-  margin-top: 16px;
+  margin-top: 14px;
   margin-bottom: 8px;
 }
 
-.main-changelog h1 { font-size: 1.2rem; }
-.main-changelog h2 { font-size: 1.1rem; }
-.main-changelog h3 { font-size: 1rem; }
+.main-changelog h1 { font-size: 1.15rem; }
+.main-changelog h2 { font-size: 1.05rem; }
+.main-changelog h3 { font-size: 0.96rem; }
 
 .main-changelog ul {
   padding-left: 20px;
@@ -210,15 +261,15 @@ body {
 }
 
 .main-changelog code {
-  background: rgba(var(--accent-rgb), 0.12);
-  color: var(--accent-primary);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent-hover);
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .main-changelog a {
-  color: var(--accent-primary);
+  color: var(--accent-hover);
   text-decoration: underline;
 }
 
@@ -234,24 +285,24 @@ body {
 }
 
 .commit-item {
-  background: rgba(255, 255, 255, 0.02);
+  background: #17171b;
   border: 1px solid var(--glass-border);
   border-radius: 10px;
-  padding: 12px 15px;
+  padding: 10px 14px;
   margin-bottom: 8px;
-  transition: all 0.2s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .commit-item:hover {
-  background: rgba(var(--accent-rgb), 0.06);
-  border-color: rgba(var(--accent-rgb), 0.2);
+  background: #1f1f25;
+  border-color: rgba(var(--accent-rgb), 0.25);
 }
 
 .commit-message {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
-  margin-bottom: 6px;
-  color: #e0e0e0;
+  margin-bottom: 4px;
+  color: var(--text-main);
 }
 
 .commit-meta {
@@ -262,15 +313,15 @@ body {
 }
 
 .commit-sha {
-  font-family: monospace;
-  color: rgba(var(--accent-rgb), 0.6);
+  font-family: 'Cascadia Code', Consolas, monospace;
+  color: var(--accent-hover);
 }
 
 .badge-new {
   display: inline-block;
   background: var(--accent-primary);
   color: white;
-  padding: 2px 8px;
+  padding: 2px 6px;
   border-radius: 4px;
   font-size: 0.6rem;
   font-weight: 700;
@@ -280,9 +331,9 @@ body {
 
 .no-changelog {
   text-align: center;
-  padding: 20px;
+  padding: 16px;
   color: var(--text-dim);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 /* Barra de acciones */
@@ -291,29 +342,31 @@ body {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 20px 40px;
-  background: #121216;
+  padding: 14px 36px;
+  background: rgba(17, 17, 20, 0.94);
+  backdrop-filter: blur(20px);
   border-top: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 15px;
+  gap: 12px;
   z-index: 10;
 }
 
 .action-help {
   flex: 1;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--text-dim);
 }
 
 button {
-  padding: 12px 24px;
-  border-radius: 10px;
-  font-weight: 700;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 600;
   cursor: pointer;
-  border: none;
-  font-size: 0.9rem;
+  border: 1px solid transparent;
+  font-size: 0.88rem;
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 button.primary {
@@ -321,16 +374,36 @@ button.primary {
   color: white;
 }
 
-button.secondary {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
+button.primary:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
 }
 
-/* Scrollbar */
+button.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text-main);
+}
+
+button.secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 10px;
-}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
