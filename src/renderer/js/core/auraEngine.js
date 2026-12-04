@@ -287,19 +287,23 @@
     ];
 
     const root = document.documentElement;
+    const luminance = (0.299 * vR + 0.587 * vG + 0.114 * vB) / 255;
+    const accentOn = luminance > 0.66 ? '#09090b' : '#FFFFFF';
 
-    // ── Fuente única de verdad: --accent-rgb ──
+    // ── Fuente única de verdad: --accent y --accent-rgb ──
     root.style.setProperty('--accent-rgb', `${vR}, ${vG}, ${vB}`);
+    root.style.setProperty('--accent', `rgb(${vR}, ${vG}, ${vB})`);
     root.style.setProperty('--accent-primary', `rgb(${vR}, ${vG}, ${vB})`);
     root.style.setProperty('--accent-hover', `rgb(${bright[0]}, ${bright[1]}, ${bright[2]})`);
     root.style.setProperty('--accent-dark', `rgb(${dark[0]}, ${dark[1]}, ${dark[2]})`);
+    root.style.setProperty('--accent-on', accentOn);
     root.style.setProperty('--accent-soft', `rgba(${vR}, ${vG}, ${vB}, 0.14)`);
     root.style.setProperty('--accent-border', `rgba(${vR}, ${vG}, ${vB}, 0.30)`);
 
     // ── Variables de aura (fondo ambiental) ──
-    root.style.setProperty('--aura-glow', `rgba(${vR}, ${vG}, ${vB}, 0.16)`);
-    root.style.setProperty('--aura-color', `rgba(${vR}, ${vG}, ${vB}, 0.08)`);
-    root.style.setProperty('--aura-bloom', `0 0 40px rgba(${vR}, ${vG}, ${vB}, 0.35)`);
+    root.style.setProperty('--aura-glow', `rgba(${vR}, ${vG}, ${vB}, 0.14)`);
+    root.style.setProperty('--aura-color', `rgba(${vR}, ${vG}, ${vB}, 0.07)`);
+    root.style.setProperty('--aura-bloom', `0 0 32px rgba(${vR}, ${vG}, ${vB}, 0.25)`);
   }
 
   // ─── Procesar thumbnail ───────────────────────────────────
@@ -359,93 +363,62 @@
 
       /* Valores por defecto (igual que variables.css, por si carga tarde) */
       :root {
-        --aura-color: rgba(225, 56, 56, 0.07);
-        --aura-glow:  rgba(225, 56, 56, 0.14);
+        --aura-color: rgba(230, 46, 69, 0.07);
+        --aura-glow:  rgba(230, 46, 69, 0.14);
       }
 
-      /* ── Transición en elementos clave que usan variables de acento ── */
-      .player-bar,
-      .player-bar::before,
-      .sidebar,
-      .nav-item,
-      .nav-item .icon,
-      .hero-chip,
-      .hero-icon,
-      .hero-btn.primary,
-      .hero-resume-btn,
-      .dj-publish-btn,
-      .play-btn,
-      .np-play,
-      .progress-fill,
-      .np-progress-fill,
-      .volume-fill,
-      .np-volume-fill,
-      .playlist-create-btn,
-      .logo span {
-        transition:
-          background   1.2s cubic-bezier(0.4, 0, 0.2, 1),
-          box-shadow   1.2s cubic-bezier(0.4, 0, 0.2, 1),
-          border-color 1.2s cubic-bezier(0.4, 0, 0.2, 1),
-          color        1.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-      }
-
-      /* Glow dinámico en la carátula del player bar */
+      /* ── Glow dinámico en la carátula del player bar ── */
       .track-image {
-        transition: box-shadow 0.08s ease-out, transform 0.08s ease-out;
+        transition: box-shadow 180ms ease-out, transform 180ms ease-out, opacity 200ms ease;
         will-change: transform, box-shadow;
       }
       .track-image.aura-active {
         box-shadow:
-          0 0 0 2px rgba(var(--accent-rgb), 0.30),
-          0 4px 20px rgba(var(--accent-rgb), 0.50),
-          0 8px 32px rgba(0, 0, 0, 0.40);
+          0 0 0 1px rgba(var(--accent-rgb), 0.35),
+          0 6px 20px rgba(var(--accent-rgb), 0.38),
+          0 8px 24px rgba(0, 0, 0, 0.45);
       }
- 
-      /* Orb de luz bajo el player bar - Ahora contenido dentro de la barra */
-      /* Efecto de "Ola" de color que sale de la barra */
+
+      /* Barra inferior: borde superior sutilmente reactivo al ritmo */
       .player-bar {
-        overflow: visible; 
+        overflow: visible;
       }
-      
-      /* Línea decorativa superior (Neón reactivo) */
+
       .player-bar::before {
         content: '';
         position: absolute;
-        top: 0; left: 0; right: 0;
-        height: 2px;
-        background: linear-gradient(90deg, 
-          transparent, 
-          rgba(var(--accent-rgb), calc(0.3 + var(--audio-pulse-intensity, 0) * 0.7)), 
-          transparent
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(90deg,
+          transparent 5%,
+          rgba(var(--accent-rgb), calc(0.22 + var(--audio-pulse-intensity, 0) * 0.58)) 50%,
+          transparent 95%
         );
         z-index: 1001;
-        box-shadow: 0 0 calc(5px + var(--audio-pulse-intensity, 0) * 15px) rgba(var(--accent-rgb), calc(var(--audio-pulse-intensity, 0) * 0.8));
-        will-change: background, box-shadow;
+        box-shadow: 0 0 calc(4px + var(--audio-pulse-intensity, 0) * 10px) rgba(var(--accent-rgb), calc(var(--audio-pulse-intensity, 0) * 0.45));
+        pointer-events: none;
       }
 
-      /* La "Ola" de color (Sombra suave que emerge) */
       .player-bar::after {
         content: '';
         position: absolute;
-        top: -55px;
+        top: -28px;
         left: 50%;
-        transform: translateX(-50%) scaleX(calc(1.1 + var(--audio-pulse-intensity, 0) * 0.4));
-        width: 85%;
-        height: 130px;
+        transform: translateX(-50%) scaleX(calc(1 + var(--audio-pulse-intensity, 0) * 0.25));
+        width: 68%;
+        height: 56px;
         border-radius: 100% 100% 0 0;
         background: radial-gradient(
-          ellipse at bottom, 
-          rgba(var(--accent-rgb), calc(0.12 + var(--audio-pulse-intensity, 0) * 0.35)) 0%, 
-          rgba(var(--accent-rgb), 0.04) 40%, 
-          transparent 75%
+          ellipse at bottom,
+          rgba(var(--accent-rgb), calc(0.06 + var(--audio-pulse-intensity, 0) * 0.18)) 0%,
+          transparent 72%
         );
         pointer-events: none;
         z-index: -1;
-        filter: blur(18px);
-        /* Opacidad base mínima mientras suena, pulsando hacia arriba */
-        opacity: calc(0.5 + var(--audio-pulse-intensity, 0) * 0.5);
-        transition: background 1.2s ease, opacity 0.1s ease;
-        will-change: transform, background, opacity;
+        filter: blur(16px);
+        opacity: calc(0.35 + var(--audio-pulse-intensity, 0) * 0.65);
       }
     `;
     document.head.appendChild(style);
