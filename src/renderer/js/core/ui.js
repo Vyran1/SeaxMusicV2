@@ -249,7 +249,6 @@ function showHomePage(addToHistory = true) {
     contentArea.innerHTML = `
       <div class="home-hero">
         <div class="home-hero-bg"></div>
-        <div class="home-hero-bg particles"></div>
         <div class="home-hero-content">
           <div class="hero-mark">
             <span class="hero-chip">Seax Vibes</span>
@@ -274,11 +273,23 @@ function showHomePage(addToHistory = true) {
             <h3 id="heroResumeTitle">Sin reproducción</h3>
             <p id="heroResumeArtist">Pon algo para empezar</p>
           </div>
-          <button class="hero-resume-btn" id="heroResumeBtn">
+          <button class="hero-resume-btn" id="heroResumeBtn" aria-label="Reanudar reproducción">
             <i class="fas fa-play"></i>
           </button>
         </div>
       </div>
+
+      <section class="home-row top-artists-section" id="topArtistsSection" style="display: none;">
+        <div class="home-row-header">
+          <div>
+            <h2>Tus Artistas Favoritos</h2>
+            <span>Los que más suenan en tu reproductor</span>
+          </div>
+        </div>
+        <div class="top-artists-row-container">
+          <div class="top-artists-row" id="topArtistsRow"></div>
+        </div>
+      </section>
 
       <section class="home-row">
         <div class="home-row-header">
@@ -300,13 +311,34 @@ function showHomePage(addToHistory = true) {
         <div class="card-grid vibes-grid" id="seaxVibesGrid"></div>
       </section>
 
+      <section class="home-row dj-section">
+        <div class="home-row-header">
+          <div>
+            <h2><i class="fas fa-headphones-alt"></i> DJ Seax</h2>
+            <span>Playlists creadas especialmente para ti</span>
+          </div>
+          <button class="dj-publish-btn" id="djPublishBtn" title="Publicar en Comunidad">
+            <i class="fas fa-share"></i> Publicar
+          </button>
+        </div>
+        <div class="dj-playlists-grid" id="djPlaylistsGrid"></div>
+      </section>
 
+      <section class="home-row home-moments">
+        <div class="home-row-header">
+          <div>
+            <h2>Momentos</h2>
+            <span id="momentsSubtitle">Elige un mood para esta hora</span>
+          </div>
+        </div>
+        <div class="moments-grid" id="momentsGrid"></div>
+      </section>
 
       <section class="home-row">
         <div class="home-row-header">
           <div>
-            <h2>Tu Playlist</h2>
-            <span>Likes recientes y favoritos</span>
+            <h2>Tus Playlists</h2>
+            <span>Tus listas personalizadas</span>
           </div>
         </div>
         <div class="card-grid" id="userPlaylistGrid"></div>
@@ -367,9 +399,9 @@ function initSidebarToggle() {
 
   const setState = (collapsed) => {
     sidebar.classList.toggle('collapsed', collapsed);
-    toggle.innerHTML = `<i class="fas ${collapsed ? 'fa-bars' : 'fa-times'}"></i>`;
-    toggle.title = collapsed ? 'Abrir sidebar' : 'Cerrar sidebar';
-    toggle.setAttribute('aria-label', collapsed ? 'Abrir sidebar' : 'Cerrar sidebar');
+    toggle.innerHTML = `<i class="fas ${collapsed ? 'fa-indent' : 'fa-outdent'}"></i>`;
+    toggle.title = collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral';
+    toggle.setAttribute('aria-label', collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral');
   };
 
   const savedCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
@@ -382,8 +414,36 @@ function initSidebarToggle() {
   });
 }
 
+function initHeaderQuickSearch() {
+  const quickSearch = document.getElementById('headerQuickSearch');
+  if (!quickSearch) return;
+
+  quickSearch.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const query = quickSearch.value.trim();
+    if (!query) return;
+    if (window.searchManager) {
+      window.searchManager.showSearchPage(true).then(() => {
+        if (window.searchManager.searchInput) {
+          window.searchManager.searchInput.value = query;
+        }
+        window.searchManager.performSearch(query);
+      });
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      quickSearch.focus();
+      quickSearch.select();
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initSidebarToggle();
+  initHeaderQuickSearch();
 });
 
 document.querySelectorAll('.nav-item').forEach(item => {
@@ -525,29 +585,20 @@ function addPlaylistToSidebar(playlist) {
 
 // Show notification
 function showNotification(message, type = 'info') {
+  document.querySelectorAll('.seax-notification-toast').forEach((el) => el.remove());
+
   const notification = document.createElement('div');
-  notification.style.cssText = `
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    background-color: var(--bg-tertiary);
-    color: var(--text-primary);
-    padding: 16px 24px;
-    border-radius: 8px;
-    border-left: 4px solid ${type === 'error' ? 'var(--accent-primary)' : 'var(--accent-primary)'};
-    box-shadow: 0 4px 12px var(--shadow);
-    z-index: 1000;
-    animation: slideIn 0.3s ease;
-  `;
-  
+  notification.className = `seax-notification-toast${type === 'error' ? ' error' : ''}`;
   notification.textContent = message;
   document.body.appendChild(notification);
-  
+
   setTimeout(() => {
-    notification.style.animation = 'slideOut 0.3s ease';
+    notification.style.opacity = '0';
+    notification.style.transform = 'translateY(8px)';
+    notification.style.transition = 'opacity 180ms ease, transform 180ms ease';
     setTimeout(() => {
-      document.body.removeChild(notification);
-    }, 300);
+      notification.remove();
+    }, 200);
   }, 3000);
 }
 
@@ -584,4 +635,316 @@ window.uiUtils = {
   addPlaylistToSidebar,
   showNotification
 };
+
+// ===== MODAL DE CONFIRMACIÓN ESTILO WINDOWS 11 =====
+let activeConfirmResolve = null;
+
+window.showConfirmModal = function showConfirmModal(options = {}) {
+  const modal = document.getElementById('confirmModal');
+  if (!modal) {
+    return Promise.resolve(window.confirm(options.message || '¿Confirmar acción?'));
+  }
+
+  if (typeof activeConfirmResolve === 'function') {
+    activeConfirmResolve(false);
+    activeConfirmResolve = null;
+  }
+
+  const titleEl = document.getElementById('confirmModalTitle');
+  const messageEl = document.getElementById('confirmModalMessage');
+  const confirmBtn = document.getElementById('confirmModalConfirm');
+  const cancelBtn = document.getElementById('confirmModalCancel');
+  const closeBtn = document.getElementById('confirmModalClose');
+  const iconEl = document.getElementById('confirmModalIcon');
+
+  const isDanger = options.danger !== false;
+  if (titleEl) titleEl.textContent = options.title || 'Confirmar acción';
+  if (messageEl) messageEl.textContent = options.message || '¿Deseas continuar?';
+  if (confirmBtn) {
+    confirmBtn.textContent = options.confirmText || 'Confirmar';
+    confirmBtn.className = `playlist-btn ${isDanger ? 'danger' : 'primary'}`;
+  }
+  if (cancelBtn) cancelBtn.textContent = options.cancelText || 'Cancelar';
+  if (iconEl) {
+    iconEl.className = `confirm-modal-icon${isDanger ? '' : ' info'}`;
+    iconEl.innerHTML = `<i class="fas ${isDanger ? 'fa-exclamation-triangle' : 'fa-question-circle'}"></i>`;
+  }
+
+  modal.classList.add('active');
+  setTimeout(() => (isDanger ? cancelBtn : confirmBtn)?.focus?.(), 30);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const cleanup = (result) => {
+      if (settled) return;
+      settled = true;
+      activeConfirmResolve = null;
+      modal.classList.remove('active');
+      confirmBtn?.removeEventListener('click', onConfirm);
+      cancelBtn?.removeEventListener('click', onCancel);
+      closeBtn?.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown);
+      resolve(Boolean(result));
+    };
+
+    const onConfirm = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    const onBackdrop = (e) => {
+      if (e.target === modal) cleanup(false);
+    };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cleanup(false);
+      }
+    };
+
+    activeConfirmResolve = cleanup;
+    confirmBtn?.addEventListener('click', onConfirm);
+    cancelBtn?.addEventListener('click', onCancel);
+    closeBtn?.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown);
+  });
+};
+
+// ===== MENÚ CONTEXTUAL (CLIC DERECHO) EN CANCIONES =====
+function extractTrackFromElement(targetEl) {
+  if (!targetEl) return null;
+
+  const queueItem = targetEl.closest('.np-queue-item[data-index]');
+  if (queueItem) {
+    const idx = parseInt(queueItem.dataset.index, 10);
+    const queue = window.appState?.playQueue || [];
+    const track = queue[idx];
+    if (track?.videoId) return { ...track };
+  }
+
+  const card = targetEl.closest(
+    '.music-card[data-video-id], .library-card[data-video-id], .library-list-item[data-video-id], .playlist-track-item[data-video-id], #heroResumeCard[data-video-id]'
+  );
+  if (!card) return null;
+
+  const videoId = card.dataset.videoId?.trim();
+  if (!videoId) return null;
+
+  const title =
+    card.querySelector('.card-title, .library-card-title, .list-item-name, .playlist-track-title, #heroResumeTitle')?.textContent?.trim() ||
+    'Sin título';
+  const artist =
+    card.querySelector('.card-artist, .library-card-artist, .list-col-artist, .playlist-track-artist, #heroResumeArtist')?.textContent?.trim() ||
+    'SeaxMusic';
+  const imgEl = card.querySelector('img');
+  const thumbnail = imgEl?.getAttribute('src') || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+  return {
+    videoId,
+    title,
+    artist,
+    channel: artist,
+    thumbnail,
+    url: `https://www.youtube.com/watch?v=${videoId}`
+  };
+}
+
+function positionFloatingBox(el, x, y, fallbackW = 250, fallbackH = 290) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const rect = el.getBoundingClientRect();
+  const w = Math.max(el.offsetWidth || 0, Math.round(rect.width || 0)) || fallbackW;
+  const h = Math.max(el.offsetHeight || 0, Math.round(rect.height || 0)) || fallbackH;
+  const playerBarClearance = document.getElementById('nowPlayingPage')?.classList.contains('active') ? 14 : 92;
+  const maxY = Math.max(44, vh - h - playerBarClearance);
+  const clampedX = Math.max(10, Math.min(x, vw - w - 12));
+  const clampedY = Math.max(44, Math.min(y, maxY));
+  el.style.left = `${clampedX}px`;
+  el.style.top = `${clampedY}px`;
+}
+
+function initTrackContextMenu() {
+  if (document.getElementById('trackContextMenu')) return;
+
+  const menu = document.createElement('div');
+  menu.id = 'trackContextMenu';
+  menu.className = 'track-context-menu';
+  menu.setAttribute('role', 'menu');
+
+  const submenu = document.createElement('div');
+  submenu.id = 'trackContextSubmenu';
+  submenu.className = 'track-context-submenu';
+  submenu.setAttribute('role', 'menu');
+
+  document.body.appendChild(menu);
+  document.body.appendChild(submenu);
+
+  const hideMenu = () => {
+    menu.classList.remove('active');
+    submenu.classList.remove('active');
+  };
+
+  const renderPlaylistSubmenu = (track, anchorItem) => {
+    submenu.innerHTML = '';
+    const pm = window.playlistManager;
+    const playlists = pm?.loadPlaylists ? pm.loadPlaylists() : (pm?.playlists || []);
+
+    if (!playlists || playlists.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'track-context-empty';
+      empty.textContent = 'No tienes playlists locales';
+      submenu.appendChild(empty);
+    } else {
+      playlists.forEach((pl) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'track-context-item';
+        const alreadyIn = Array.isArray(pl.tracks) && pl.tracks.some((t) => t.videoId === track.videoId);
+        btn.innerHTML = `<i class="fas ${alreadyIn ? 'fa-check' : 'fa-music'}"></i><span class="track-context-item-label">${window.escapeHtml?.(pl.name) || pl.name}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          hideMenu();
+          if (alreadyIn) {
+            showNotification(`Ya está en "${pl.name}"`);
+          } else {
+            pm?.addTrackToPlaylist?.(pl.id, track);
+            showNotification(`Añadida a "${pl.name}"`);
+          }
+        });
+        submenu.appendChild(btn);
+      });
+    }
+
+    submenu.classList.add('active');
+    const anchorRect = anchorItem.getBoundingClientRect();
+    const subRect = submenu.getBoundingClientRect();
+    const fitsRight = anchorRect.right + (subRect.width || 220) + 12 <= window.innerWidth;
+    const subX = fitsRight ? anchorRect.right + 4 : anchorRect.left - (subRect.width || 220) - 4;
+    positionFloatingBox(submenu, subX, anchorRect.top, 220, 220);
+  };
+
+  const openMenuForTrack = (track, clientX, clientY) => {
+    const isLiked = window.favoritesManager?.isFavorite?.(track.videoId) || false;
+    const thumb = track.thumbnail || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`;
+    const esc = window.escapeHtml || ((s) => String(s || ''));
+
+    menu.innerHTML = `
+      <div class="track-context-header">
+        <img class="track-context-thumb" src="${esc(thumb)}" alt="" onerror="this.src='./assets/img/icon.png'">
+        <div class="track-context-meta">
+          <div class="track-context-title">${esc(track.title)}</div>
+          <div class="track-context-artist">${esc(track.artist)}</div>
+        </div>
+      </div>
+      <button type="button" class="track-context-item" data-ctx="play">
+        <i class="fas fa-play"></i>
+        <span class="track-context-item-label">Reproducir ahora</span>
+      </button>
+      <button type="button" class="track-context-item" data-ctx="queue">
+        <i class="fas fa-plus"></i>
+        <span class="track-context-item-label">Añadir a la cola</span>
+      </button>
+      <button type="button" class="track-context-item" data-ctx="favorite">
+        <i class="${isLiked ? 'fas' : 'far'} fa-heart"></i>
+        <span class="track-context-item-label">${isLiked ? 'Quitar de favoritos' : 'Añadir a favoritos'}</span>
+      </button>
+      <button type="button" class="track-context-item" data-ctx="playlist">
+        <i class="fas fa-list-ul"></i>
+        <span class="track-context-item-label">Añadir a playlist</span>
+        <i class="fas fa-chevron-right track-context-chevron"></i>
+      </button>
+      <div class="track-context-sep"></div>
+      <button type="button" class="track-context-item" data-ctx="searchArtist">
+        <i class="fas fa-search"></i>
+        <span class="track-context-item-label">Buscar "${esc(track.artist)}"</span>
+      </button>
+    `;
+
+    submenu.classList.remove('active');
+    menu.classList.add('active');
+    positionFloatingBox(menu, clientX, clientY, 255, 290);
+
+    menu.querySelector('[data-ctx="play"]')?.addEventListener('click', () => {
+      hideMenu();
+      if (window.appState) {
+        window.appState.currentTrack = { ...track };
+      }
+      if (window.updateTrackInfo) {
+        window.updateTrackInfo(track);
+      }
+      if (window.playTrack) {
+        window.playTrack(track);
+      } else if (window.electronAPI?.playVideo) {
+        window.electronAPI.playVideo(track.videoId, track.title, track.artist);
+      }
+    });
+
+    menu.querySelector('[data-ctx="queue"]')?.addEventListener('click', () => {
+      hideMenu();
+      window.addToQueue?.(track);
+    });
+
+    menu.querySelector('[data-ctx="favorite"]')?.addEventListener('click', async () => {
+      hideMenu();
+      if (!window.favoritesManager?.toggleFavorite) return;
+      const nowLiked = await window.favoritesManager.toggleFavorite(track);
+      window.musicPlayer?.updateLikeButton?.();
+      window.nowPlayingManager?.updateLikeButton?.();
+      window.libraryManager?.refresh?.();
+      showNotification(nowLiked ? 'Añadida a favoritos' : 'Quitada de favoritos');
+    });
+
+    const playlistBtn = menu.querySelector('[data-ctx="playlist"]');
+    playlistBtn?.addEventListener('mouseenter', () => renderPlaylistSubmenu(track, playlistBtn));
+    playlistBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      renderPlaylistSubmenu(track, playlistBtn);
+    });
+
+    menu.querySelector('[data-ctx="searchArtist"]')?.addEventListener('click', () => {
+      hideMenu();
+      const artistQuery = track.artist && track.artist !== 'SeaxMusic' ? track.artist : track.title;
+      if (!artistQuery) return;
+      if (window.searchManager?.showSearchPage) {
+        window.searchManager.showSearchPage(true).then(() => {
+          if (window.searchManager.searchInput) {
+            window.searchManager.searchInput.value = artistQuery;
+          }
+          window.searchManager.performSearch?.(artistQuery);
+        });
+      }
+    });
+  };
+
+  document.addEventListener('contextmenu', (e) => {
+    const track = extractTrackFromElement(e.target);
+    if (!track) {
+      hideMenu();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    openMenuForTrack(track, e.clientX, e.clientY);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.classList.contains('active')) return;
+    if (e.target.closest('#trackContextMenu') || e.target.closest('#trackContextSubmenu')) return;
+    hideMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('active')) {
+      hideMenu();
+    }
+  });
+
+  window.addEventListener('blur', hideMenu);
+  window.addEventListener('resize', hideMenu);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initTrackContextMenu);
+} else {
+  initTrackContextMenu();
+}
 
