@@ -2,6 +2,7 @@ const logger = require('../utils/logger');
 const { BrowserWindow, session } = require('electron');
 const path = require('path');
 const state = require('../state');
+const appSettings = require('../services/appSettings');
 
 function createYouTubeWindow(isLoginWindow = false) {
   // ⭐ Elegir el preload correcto según el tipo de ventana
@@ -21,6 +22,8 @@ function createYouTubeWindow(isLoginWindow = false) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
       preload: preloadPath,
       partition: 'persist:youtube', // ⭐ partition en vez de session
       backgroundThrottling: false
@@ -42,6 +45,13 @@ function createYouTubeWindow(isLoginWindow = false) {
     } catch (e) {
       console.error('[VOLUME] Error muting on creation:', e);
     }
+    win.webContents.on('did-finish-load', () => {
+      try {
+        win.webContents.send('set-eq-preset', appSettings.getAppSetting('eqPreset'));
+      } catch {
+        // ignorar
+      }
+    });
   }
   return win;
 }
@@ -58,6 +68,8 @@ function createBackendWindow(id) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
       preload: path.join(__dirname, '../../preload/scripts/backend-preload.js'),
       partition: 'persist:youtube', // ⭐ CORRECCIÓN: Usar partition
       backgroundThrottling: false
@@ -72,6 +84,13 @@ function createBackendWindow(id) {
   }
 
   backendWindow.loadURL('https://www.youtube.com');
+  backendWindow.webContents.on('did-finish-load', () => {
+    try {
+      backendWindow.webContents.send('set-eq-preset', appSettings.getAppSetting('eqPreset'));
+    } catch {
+      // ignorar
+    }
+  });
   backendWindow.customId = id;
   state.backendWindows.push(backendWindow);
 
@@ -105,6 +124,8 @@ function createAuxYoutubeWindow() {
       partition: 'persist:youtube', // Misma sesión que la principal (login)
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
       preload: path.join(__dirname, '../../preload/scripts/aux-preload.js'),
       backgroundThrottling: false
     }
