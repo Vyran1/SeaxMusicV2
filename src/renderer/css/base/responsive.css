@@ -5,35 +5,22 @@
 
 @media (max-width: 1200px) {
   .sidebar {
-    width: 210px;
-    padding: 20px 10px;
-  }
-
-  .logo span {
-    font-size: 18px;
-  }
-
-  .header {
-    padding: 14px 24px;
+    width: 220px;
   }
 
   .content-area {
-    padding: 20px 24px 110px;
-  }
-
-  .home-hero {
-    padding: 24px;
+    padding: 20px 24px calc(var(--player-height) + 32px);
   }
 
   .card-grid {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 20px;
+    gap: 16px;
   }
 }
 
 @media (max-width: 980px) {
   .sidebar {
-    width: 84px;
+    width: var(--sidebar-collapsed);
     padding: 16px 8px;
   }
 
@@ -46,19 +33,15 @@
     display: none;
   }
 
-  .logo img {
-    width: 38px;
-    height: 38px;
-  }
-
   .nav-menu {
-    gap: 6px;
+    align-items: center;
   }
 
   .nav-item {
     justify-content: center;
     gap: 0;
-    padding: 12px;
+    width: 44px;
+    padding: 0;
   }
 
   .nav-item span {
@@ -73,9 +56,24 @@
 }
 
 @media (max-width: 900px) {
+  .content-area {
+    padding: 18px 20px calc(var(--player-height) + 56px);
+  }
+
+  .home-hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .home-action-cards,
+  .moments-grid {
+    grid-template-columns: 1fr;
+  }
+
   .player-bar {
     height: auto;
-    padding: 10px 12px 12px;
+    min-height: var(--player-height);
+    padding: 10px 16px 12px;
     flex-wrap: wrap;
     gap: 10px;
   }
@@ -101,10 +99,6 @@
     gap: 12px;
   }
 
-  .progress-bar-container {
-    gap: 8px;
-  }
-
   .volume-container {
     flex: 1 1 auto;
     justify-content: flex-end;
@@ -115,27 +109,18 @@
   }
 
   .nowplaying-content {
-    padding: 28px;
-    gap: 22px;
+    padding: calc(var(--titlebar-height) + 16px) 24px 24px;
+    gap: 20px;
   }
 }
 
 @media (max-width: 768px) {
   .header {
-    padding: 12px 16px;
+    padding: 0 16px;
   }
 
-  .header-left {
-    gap: 8px;
-  }
-
-  .nav-btn {
-    width: 28px;
-    height: 28px;
-  }
-
-  .user-profile {
-    padding: 6px 10px;
+  .header-search {
+    max-width: 240px;
   }
 
   .user-profile span {
@@ -143,12 +128,12 @@
   }
 
   .content-area {
-    padding: 16px 16px 120px;
+    padding: 16px 16px calc(var(--player-height) + 64px);
   }
 
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+    gap: 14px;
   }
 
   .home-hero {
@@ -157,13 +142,19 @@
 }
 
 @media (max-width: 640px) {
-  .player-bar {
-    padding: 8px 10px 10px;
+  .header-search {
+    display: none;
   }
 
-  .track-image {
-    width: 48px;
-    height: 48px;
+  .player-bar {
+    padding: 8px 12px 10px;
+  }
+
+  .player-bar .track-image {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px;
+    max-width: 44px;
   }
 
   .track-name {
@@ -175,13 +166,13 @@
   }
 
   .control-btn {
-    padding: 8px;
-    font-size: 16px;
+    padding: 7px;
+    font-size: 15px;
   }
 
   .play-btn {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
   }
 
   .volume-bar {
@@ -189,7 +180,7 @@
   }
 
   .nowplaying-title {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .nowplaying-actions {
