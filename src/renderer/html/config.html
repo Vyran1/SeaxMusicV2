@@ -74,6 +74,107 @@
       </div>
     </div>
 
+    <!-- ⭐ Windows e Integraciones -->
+    <div class="config-card">
+      <div class="config-card-header">
+        <h2>Windows e Integraciones</h2>
+        <p>Comportamiento en la bandeja del sistema e integración social.</p>
+      </div>
+      <div class="config-setting-list">
+        <label class="config-setting-row" for="toggleMinimizeToTray">
+          <div class="config-setting-info">
+            <h3>Minimizar a la bandeja al cerrar</h3>
+            <p>Al presionar la X, SeaxMusic sigue reproduciendo en el área de notificación.</p>
+          </div>
+          <span class="switch-container">
+            <input type="checkbox" id="toggleMinimizeToTray" style="display: none;">
+            <span class="custom-switch">
+              <span class="switch-handle"></span>
+            </span>
+          </span>
+        </label>
+
+        <label class="config-setting-row" for="toggleDiscordRpc">
+          <div class="config-setting-info">
+            <h3>Discord Rich Presence</h3>
+            <p>Muestra el título, artista y carátula en tu perfil mientras escuchas.</p>
+          </div>
+          <span class="switch-container">
+            <input type="checkbox" id="toggleDiscordRpc" checked style="display: none;">
+            <span class="custom-switch">
+              <span class="switch-handle"></span>
+            </span>
+          </span>
+        </label>
+
+        <div class="config-subsettings" id="discordRpcSubsettings">
+          <label class="config-subsetting-row" for="toggleDiscordButtons">
+            <span>Mostrar botones en la tarjeta de Discord</span>
+            <span class="switch-container">
+              <input type="checkbox" id="toggleDiscordButtons" checked style="display: none;">
+              <span class="custom-switch">
+                <span class="switch-handle"></span>
+              </span>
+            </span>
+          </label>
+          <label class="config-subsetting-row" for="toggleDiscordShowPlaylist">
+            <span>Mostrar nombre y portada de playlist activa</span>
+            <span class="switch-container">
+              <input type="checkbox" id="toggleDiscordShowPlaylist" checked style="display: none;">
+              <span class="custom-switch">
+                <span class="switch-handle"></span>
+              </span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⭐ Audio y DJ Seax -->
+    <div class="config-card">
+      <div class="config-card-header">
+        <h2>Audio y DJ Seax</h2>
+        <p>Ecualización en tiempo real y transición entre canciones en modo DJ Mix.</p>
+      </div>
+      <div class="config-setting-list">
+        <div class="config-setting-block">
+          <div class="config-setting-label-row">
+            <h3>Ecualizador Web Audio</h3>
+            <span class="config-setting-badge" id="eqPresetActiveLabel">Plano</span>
+          </div>
+          <div class="eq-preset-pills" id="eqPresetPills">
+            <button type="button" class="eq-preset-pill active" data-eq="flat">Plano</button>
+            <button type="button" class="eq-preset-pill" data-eq="bass">Bass Boost</button>
+            <button type="button" class="eq-preset-pill" data-eq="vocal">Voz</button>
+            <button type="button" class="eq-preset-pill" data-eq="electronic">Electrónica</button>
+            <button type="button" class="eq-preset-pill" data-eq="acoustic">Acústico</button>
+          </div>
+        </div>
+
+        <div class="config-setting-block">
+          <div class="config-setting-label-row">
+            <h3>Crossfade DJ Mix</h3>
+            <span class="config-setting-badge" id="djCrossfadeValue">6.0 s</span>
+          </div>
+          <input
+            type="range"
+            class="config-range-slider"
+            id="djCrossfadeSlider"
+            min="1500"
+            max="10000"
+            step="500"
+            value="6000"
+            aria-label="Duración del crossfade en DJ Mix"
+          >
+          <div class="config-range-scale">
+            <span>1.5 s</span>
+            <span>6.0 s</span>
+            <span>10.0 s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ⭐ Atajos de Teclado Globales Section -->
     <div class="config-card full-width">
       <div class="config-card-header hotkeys-header">
