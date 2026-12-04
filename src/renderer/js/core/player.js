@@ -90,11 +90,13 @@ class MusicPlayer {
       volumeFill: null, volumeHandle: null, volumeBtn: null, volumePercent: null,
       trackImage: null, trackName: null, trackArtist: null,
       currentTime: null, totalTime: null,
-      djMixBtn: null, pipBtn: null, pipPlayBtn: null, expandBtn: null,
-      fullscreenBtn: null
+      djMixBtn: null, djMixNowPill: null, pipBtn: null, pipPlayBtn: null, expandBtn: null,
+      fullscreenBtn: null, playerQueueBtn: null
     };
+    this._lastMediaPosSyncAt = 0;
 
     this.initializeControls();
+    this.initMediaSession();
   }
 
   getEl(id) {
@@ -134,6 +136,8 @@ class MusicPlayer {
 
     const djMixBtn = this.getEl('djMixBtn');
     djMixBtn?.addEventListener('click', () => this.toggleDjMix());
+    const djMixNowPill = this.getEl('djMixNowPill');
+    djMixNowPill?.addEventListener('click', () => window.triggerManualDjMix?.());
 
     const pipBtn = this.getEl('pipBtn');
     pipBtn?.addEventListener('click', () => this.togglePipMode());
@@ -161,6 +165,10 @@ class MusicPlayer {
     
     this.getEl('trackImage')?.addEventListener('click', () => this.openNowPlaying());
     this.getEl('expandBtn')?.addEventListener('click', () => this.openNowPlaying());
+    this.getEl('playerQueueBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.nowPlayingManager?.toggleQueuePanel?.();
+    });
     
     // Initialize volume UI
     this.updateVolumeUI();
@@ -194,13 +202,24 @@ class MusicPlayer {
       });
     }
 
-    // ⭐ Escuchar eventos de atajos de teclado globales
+    // ⭐ Escuchar eventos de atajos de teclado globales y controles Windows SMTC
     if (window.electronAPI?.onGlobalHotkeyTriggered) {
-      window.electronAPI.onGlobalHotkeyTriggered(({ action }) => {
+      window.electronAPI.onGlobalHotkeyTriggered(({ action, seekTime }) => {
         Logger.debug('[PLAYER] Acción de atajo global recibida:', action);
         switch (action) {
           case 'playPause':
             this.togglePlay();
+            break;
+          case 'play':
+            if (!this.isPlaying) this.togglePlay();
+            break;
+          case 'pause':
+            if (this.isPlaying) this.togglePlay();
+            break;
+          case 'seekTo':
+            if (typeof seekTime === 'number' && Number.isFinite(seekTime)) {
+              this.seekTo(seekTime);
+            }
             break;
           case 'next':
             this.next();
@@ -254,11 +273,34 @@ class MusicPlayer {
   }
 
   syncDjMixButtons() {
-    const enabled = !!window.appState?.djMixEnabled;
+    const state = window.appState;
+    const enabled = !!state?.djMixEnabled;
+    const nextTrack = state?.djMixNextTrack || null;
+    const isPreloaded = enabled && !!nextTrack && state?.djMixPreloadedFor === state?.currentTrack?.videoId;
+    const inProgress = !!state?.djMixInProgress;
     const djBtn = this.getEl('djMixBtn');
     if (djBtn) {
       djBtn.classList.toggle('dj-active', enabled);
-      djBtn.title = enabled ? 'DJ Mix: Activado' : 'DJ Mix: Desactivado';
+      djBtn.classList.toggle('dj-ready', isPreloaded);
+      djBtn.title = enabled
+        ? (isPreloaded ? `DJ Mix listo: ${nextTrack.title || 'Siguiente'}` : 'DJ Mix: Activado')
+        : 'DJ Mix: Desactivado';
+    }
+    const pill = this.getEl('djMixNowPill');
+    if (pill) {
+      const showPill = enabled && !!nextTrack;
+      pill.classList.toggle('hidden', !showPill);
+      pill.classList.toggle('is-mixing', inProgress);
+      pill.disabled = inProgress;
+      const textEl = pill.querySelector('.dj-now-pill-text');
+      if (textEl) {
+        textEl.textContent = inProgress
+          ? 'Mezclando...'
+          : (nextTrack?.title ? `Mix: ${nextTrack.title}` : 'Mix');
+      }
+      pill.title = nextTrack?.title
+        ? `Mezclar ahora con "${nextTrack.title}"`
+        : 'Mezclar ahora con la siguiente canción precargada';
     }
     if (window.nowPlayingManager) {
       window.nowPlayingManager.syncDjMixButton?.(enabled);
@@ -363,6 +405,8 @@ class MusicPlayer {
         pipIcon.className = this.isPlaying ? 'fas fa-pause' : 'fas fa-play';
       }
     }
+
+    this.syncMediaSessionPlaybackState();
   }
   
   async previous() {
@@ -431,6 +475,9 @@ class MusicPlayer {
       const swapped = await window.djMixImmediateSwap(window.appState.djMixNextTrack);
       if (swapped) {
         window.djMixAdvanceQueueIndex?.();
+        this.updateSkipPreviews?.();
+        window.nowPlayingManager?.renderQueue?.();
+        setTimeout(() => window.ensureDjPreloadForCurrent?.(), 350);
         return;
       }
     }
@@ -514,6 +561,7 @@ class MusicPlayer {
       if (window.nowPlayingManager && typeof window.nowPlayingManager.renderQueue === 'function') {
         window.nowPlayingManager.renderQueue();
       }
+      window.invalidateDjPreload?.();
     }
 
     // ⭐ Sincronizar con Now Playing
@@ -708,10 +756,12 @@ class MusicPlayer {
 
   seekTo(seconds) {
     const safe = Math.max(0, Number(seconds) || 0);
+    this.currentTime = safe;
     this.updateProgress(this.duration ? (safe / this.duration) * 100 : 0);
     if (window.electronAPI && window.electronAPI.send) {
       window.electronAPI.send('seek-audio', safe);
     }
+    this.syncMediaSessionPositionState(true);
   }
 
   async togglePipMode() {
@@ -779,6 +829,8 @@ class MusicPlayer {
     if (window.nowPlayingManager) {
       window.nowPlayingManager.updateProgress(current, total);
     }
+
+    this.syncMediaSessionPositionState(false);
   }
   
   formatTime(seconds) {
@@ -888,6 +940,92 @@ class MusicPlayer {
     }
 
     this.updateSkipPreviews();
+    this.syncMediaSessionMetadata(track);
+    this.syncMediaSessionPositionState(true);
+  }
+
+  initMediaSession() {
+    if (!('mediaSession' in navigator)) return;
+    const handlers = [
+      ['play', () => { if (!this.isPlaying) this.togglePlay(); }],
+      ['pause', () => { if (this.isPlaying) this.togglePlay(); }],
+      ['previoustrack', () => this.previous()],
+      ['nexttrack', () => this.next()],
+      ['seekto', (details) => {
+        if (typeof details?.seekTime === 'number' && Number.isFinite(details.seekTime)) {
+          this.seekTo(details.seekTime);
+        }
+      }],
+      ['seekbackward', (details) => {
+        const offset = details?.seekOffset || 10;
+        this.seekTo(Math.max(0, (this.currentTime || 0) - offset));
+      }],
+      ['seekforward', (details) => {
+        const offset = details?.seekOffset || 10;
+        const next = (this.currentTime || 0) + offset;
+        this.seekTo(this.duration > 0 ? Math.min(this.duration, next) : next);
+      }]
+    ];
+
+    for (const [action, fn] of handlers) {
+      try {
+        navigator.mediaSession.setActionHandler(action, fn);
+      } catch {
+        // Algunos Chromium/Windows omiten acciones específicas
+      }
+    }
+  }
+
+  syncMediaSessionMetadata(track) {
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined' || !track) return;
+    try {
+      const thumb = track.thumbnail || (track.videoId ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg` : '');
+      const artwork = [];
+      if (thumb) {
+        artwork.push({ src: thumb, sizes: '512x512', type: 'image/jpeg' });
+      }
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title || 'SeaxMusic',
+        artist: track.artist || track.channel || 'SeaxMusic',
+        album: 'SeaxMusic',
+        artwork
+      });
+    } catch {
+      // ignorar metadatos inválidos
+    }
+  }
+
+  syncMediaSessionPlaybackState() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = this.isPlaying
+        ? 'playing'
+        : (this.currentTrack ? 'paused' : 'none');
+    } catch {
+      // ignorar
+    }
+  }
+
+  syncMediaSessionPositionState(force = false) {
+    if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+    const now = Date.now();
+    if (!force && now - this._lastMediaPosSyncAt < 1000) return;
+
+    const duration = Number(this.duration);
+    const position = Number(this.currentTime);
+    if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position) || position < 0 || position > duration) {
+      return;
+    }
+    this._lastMediaPosSyncAt = now;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: 1,
+        position
+      });
+    } catch {
+      // ignorar
+    }
   }
 
 
@@ -1058,6 +1196,8 @@ if (window.electronAPI && window.electronAPI.onUpdateVideoInfo) {
     if (window.scheduleMarqueeRefresh) {
       window.scheduleMarqueeRefresh();
     }
+
+    player.syncMediaSessionMetadata(player.currentTrack);
   });
 }
 
