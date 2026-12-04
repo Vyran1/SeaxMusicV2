@@ -2,6 +2,7 @@ const logger = require('../utils/logger');
 const { app, globalShortcut, ipcMain } = require('electron');
 const Store = require('electron-store').default || require('electron-store');
 const state = require('../state');
+const { isTrustedRenderer } = require('../utils/ipcSecurity');
 
 // Inicializar el almacén para los atajos de teclado con valores seguros por defecto
 const hotkeyStore = new Store({
@@ -77,7 +78,8 @@ app.on('will-quit', () => {
 // ===== CONTROLADORES IPC =====
 
 // Obtener la configuración actual de atajos
-ipcMain.handle('get-hotkeys', async () => {
+ipcMain.handle('get-hotkeys', async (event) => {
+  if (!isTrustedRenderer(event)) return { hotkeys: {}, enabled: false };
   return {
     hotkeys: hotkeyStore.get('hotkeys'),
     enabled: hotkeyStore.get('enabled')
@@ -85,9 +87,20 @@ ipcMain.handle('get-hotkeys', async () => {
 });
 
 // Asignar un nuevo atajo para una acción específica con validación en caliente
-ipcMain.handle('set-hotkey', async (event, { action, accelerator }) => {
+ipcMain.handle('set-hotkey', async (event, payload = {}) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
+  const { action, accelerator } = payload || {};
   try {
     const currentHotkeys = hotkeyStore.get('hotkeys');
+    if (typeof action !== 'string' || !Object.hasOwn(currentHotkeys, action)) {
+      return { success: false, error: 'Acción de atajo no válida.' };
+    }
+    if (accelerator !== undefined && typeof accelerator !== 'string') {
+      return { success: false, error: 'Atajo no válido.' };
+    }
+    if (typeof accelerator === 'string' && accelerator.length > 64) {
+      return { success: false, error: 'Atajo demasiado largo.' };
+    }
     const oldAccelerator = currentHotkeys[action];
 
     // Caso de limpieza de atajo (quedar vacío)
@@ -146,14 +159,17 @@ ipcMain.handle('set-hotkey', async (event, { action, accelerator }) => {
 });
 
 // Restablecer atajos de fábrica
-ipcMain.handle('reset-hotkeys', async () => {
+ipcMain.handle('reset-hotkeys', async (event) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
   hotkeyStore.reset('hotkeys');
   registerAllHotkeys();
   return { success: true, hotkeys: hotkeyStore.get('hotkeys') };
 });
 
 // Activar o desactivar el control por atajos
-ipcMain.handle('toggle-hotkeys-enabled', async (event, { enabled }) => {
+ipcMain.handle('toggle-hotkeys-enabled', async (event, payload = {}) => {
+  if (!isTrustedRenderer(event)) return { success: false, error: 'Origen IPC no permitido' };
+  const enabled = payload?.enabled;
   hotkeyStore.set('enabled', !!enabled);
   registerAllHotkeys();
   return { success: true, enabled: hotkeyStore.get('enabled') };
