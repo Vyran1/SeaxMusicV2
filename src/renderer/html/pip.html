@@ -4,19 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SeaxMusic Widget</title>
-  <!-- Sleek premium typography and icon sets -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="../assets/fonts/fontawesome-all.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  
+
   <style>
     :root {
-      --accent-gradient: linear-gradient(135deg, #8b5cf6, #d946ef);
-      --accent-glow: rgba(139, 92, 246, 0.4);
-      --bg-blur: 35px;
-      --glass-bg: rgba(10, 10, 16, 0.65);
-      --glass-border: rgba(255, 255, 255, 0.08);
-      --text-main: #ffffff;
-      --text-sub: rgba(255, 255, 255, 0.55);
+      --font-primary: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --accent-gradient: linear-gradient(135deg, #E62E45, #F4485E);
+      --accent-glow: rgba(230, 46, 69, 0.36);
+      --bg-blur: 36px;
+      --glass-bg: rgba(14, 14, 18, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.10);
+      --text-main: #F5F5F7;
+      --text-sub: rgba(235, 235, 245, 0.65);
     }
 
     * {
@@ -32,11 +32,11 @@
       height: 100%;
       overflow: hidden;
       font-family: var(--font-primary);
-      background: transparent; /* Permite bordes redondeados y vidrio sin fondo gris del SO */
+      background: transparent;
       color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Draggable window frame */
     .pip-wrapper {
       position: relative;
       width: 100%;
@@ -46,46 +46,42 @@
       -webkit-app-region: drag;
       overflow: hidden;
       border: 1px solid var(--glass-border);
-      border-radius: 24px;
-      background: #0b0b0e;
-      transition: border-radius 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.8s ease, box-shadow 0.8s ease;
+      border-radius: 20px;
+      background: #0a0a0d;
+      transition: border-radius 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.6s ease, box-shadow 0.6s ease;
     }
 
-    /* Collapsed state adjustments */
     .pip-wrapper.collapsed {
       border-color: var(--accent-glow);
-      box-shadow: 0 0 15px var(--accent-glow);
+      box-shadow: 0 0 14px var(--accent-glow);
     }
     .pip-wrapper.collapsed.dock-left {
-      border-radius: 0 24px 24px 0;
+      border-radius: 0 20px 20px 0;
       border-left: none;
     }
     .pip-wrapper.collapsed.dock-right {
-      border-radius: 24px 0 0 24px;
+      border-radius: 20px 0 0 20px;
       border-right: none;
     }
 
-    /* Dynamic cover background blur */
     .pip-bg-blur {
       position: absolute;
       inset: 0;
       background-size: cover;
       background-position: center;
-      filter: blur(var(--bg-blur)) brightness(0.28) saturate(1.8);
-      transform: scale(1.18);
-      transition: background-image 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+      filter: blur(var(--bg-blur)) brightness(0.3) saturate(1.5);
+      transform: scale(1.16);
+      transition: background-image 0.5s ease;
       z-index: 1;
     }
 
-    /* Radial premium glass overlay */
     .pip-glass-overlay {
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at 50% 30%, rgba(12, 12, 18, 0.3) 0%, rgba(6, 6, 8, 0.82) 100%);
+      background: radial-gradient(circle at 50% 28%, rgba(12, 12, 16, 0.25) 0%, rgba(9, 9, 11, 0.85) 100%);
       z-index: 2;
     }
 
-    /* Main layout container */
     .pip-content {
       position: relative;
       z-index: 3;
@@ -94,11 +90,10 @@
       align-items: center;
       justify-content: space-between;
       height: 100%;
-      padding: 20px 24px 24px;
-      transition: opacity 0.3s ease;
+      padding: 16px 20px 20px;
+      transition: opacity 0.25s ease;
     }
 
-    /* Top control header */
     .pip-header {
       width: 100%;
       display: flex;
@@ -109,15 +104,11 @@
 
     .pip-brand {
       font-family: var(--font-primary);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      letter-spacing: 1.5px;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
-      background: var(--accent-gradient);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      opacity: 0.85;
-      text-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+      color: rgba(255, 255, 255, 0.65);
     }
 
     .pip-header-actions {
@@ -130,111 +121,101 @@
     .pip-action-btn {
       width: 24px;
       height: 24px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      color: rgba(255, 255, 255, 0.65);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.72);
       font-size: 10px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .pip-action-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       color: #ffffff;
-      border-color: var(--accent-glow);
-      box-shadow: 0 0 8px var(--accent-glow);
-      transform: scale(1.08);
     }
 
     .pip-close-btn:hover {
-      background: rgba(239, 68, 68, 0.25);
-      color: #ff8888;
-      border-color: rgba(239, 68, 68, 0.3);
+      background: #c42b1c;
+      color: #ffffff;
+      border-color: #c42b1c;
     }
 
-    /* Floating album cover visualizer */
     .pip-cover-outer {
       position: relative;
-      width: 180px;
-      height: 180px;
+      width: 170px;
+      height: 170px;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-top: 8px;
+      margin-top: 6px;
     }
 
     .pip-cover-glow {
       position: absolute;
-      width: 155px;
-      height: 155px;
+      width: 146px;
+      height: 146px;
       border-radius: 50%;
       background-size: cover;
       background-position: center;
-      filter: blur(25px) opacity(0.55);
+      filter: blur(22px) opacity(0.45);
       z-index: 1;
       transform: translateY(8px);
-      transition: background-image 0.6s cubic-bezier(0.25, 0.8, 0.25, 1), transform 0.4s ease;
+      transition: background-image 0.5s ease;
     }
 
     .pip-cover-card {
       position: relative;
-      width: 165px;
-      height: 165px;
-      border-radius: 20px;
+      width: 158px;
+      height: 158px;
+      border-radius: 16px;
       overflow: hidden;
       z-index: 2;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .pip-cover-card img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      transform: scale(1.06);
     }
 
     .pip-cover-outer:hover .pip-cover-card {
-      transform: translateY(-4px) scale(1.03);
-    }
-    .pip-cover-outer:hover .pip-cover-glow {
-      transform: translateY(12px) scale(1.08);
+      transform: translateY(-2px) scale(1.02);
     }
 
-    /* Typography meta panel */
     .pip-meta {
       width: 100%;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      margin-top: 14px;
+      margin-top: 10px;
     }
 
     .pip-title-container {
       width: 100%;
       overflow: hidden;
       position: relative;
-      height: 25px;
+      height: 22px;
       text-align: center;
     }
 
     .pip-title {
       font-family: var(--font-primary);
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text-main);
       white-space: nowrap;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
       padding: 0 4px;
     }
 
-    /* Carrusel: pip.js pone dos copias del título con la clase marquee.
-       Se desplaza una copia completa (-50%) y vuelve al inicio sin salto. */
     .pip-title.marquee {
       display: inline-flex;
       white-space: nowrap;
@@ -254,20 +235,19 @@
       font-size: 12px;
       font-weight: 500;
       color: var(--text-sub);
-      margin-top: 3px;
+      margin-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       width: 90%;
     }
 
-    /* Smart slider timeline scrubber */
     .pip-timeline-container {
       width: 100%;
       display: flex;
       flex-direction: column;
       gap: 6px;
-      margin-top: 14px;
+      margin-top: 10px;
       -webkit-app-region: no-drag;
     }
 
@@ -275,17 +255,16 @@
       position: relative;
       width: 100%;
       height: 4px;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.14);
       border-radius: 99px;
       cursor: pointer;
       display: flex;
       align-items: center;
-      transition: height 0.2s ease, background 0.2s ease;
+      transition: height 0.15s ease;
     }
 
     .pip-scrubber-bar:hover {
       height: 6px;
-      background: rgba(255, 255, 255, 0.15);
     }
 
     .pip-progress-fill {
@@ -293,21 +272,20 @@
       width: 0%;
       background: var(--accent-gradient);
       border-radius: 99px;
-      box-shadow: 0 0 8px var(--accent-glow);
       position: relative;
     }
 
     .pip-progress-handle {
       position: absolute;
-      right: -6px;
+      right: -5px;
       top: 50%;
       transform: translateY(-50%) scale(0);
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: #ffffff;
-      box-shadow: 0 0 10px rgba(139, 92, 246, 0.8), 0 2px 4px rgba(0, 0, 0, 0.4);
-      transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.15s ease;
     }
 
     .pip-scrubber-bar:hover .pip-progress-handle {
@@ -319,96 +297,73 @@
       justify-content: space-between;
       align-items: center;
       font-size: 10px;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.45);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.5);
       padding: 0 2px;
     }
 
-    /* Floating control bar panel */
     .pip-controls {
       width: 100%;
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 16px;
-      margin-top: 14px;
+      gap: 14px;
+      margin-top: 10px;
       -webkit-app-region: no-drag;
     }
 
     .pip-btn {
       background: transparent;
       border: none;
-      color: rgba(255, 255, 255, 0.7);
+      color: rgba(255, 255, 255, 0.78);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       outline: none;
-      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
 
     .pip-btn-nav {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       font-size: 13px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.03);
-      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.06);
     }
 
     .pip-btn-nav:hover {
       color: #ffffff;
-      background: rgba(255, 255, 255, 0.08);
-      border-color: var(--accent-glow);
-      box-shadow: 0 0 10px var(--accent-glow);
+      background: rgba(255, 255, 255, 0.14);
       transform: scale(1.06);
     }
 
-    .pip-btn-nav:active {
-      transform: scale(0.95);
-    }
-
     .pip-btn-play {
-      width: 50px;
-      height: 50px;
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
-      font-size: 16px;
+      font-size: 15px;
       color: #ffffff;
       background: var(--accent-gradient);
-      box-shadow: 0 4px 15px var(--accent-glow), 0 0 10px var(--accent-glow);
-      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      box-shadow: 0 6px 18px var(--accent-glow);
     }
 
     .pip-btn-play:hover {
-      transform: scale(1.08);
-      background: var(--accent-gradient);
-      color: #ffffff;
-      box-shadow: 0 6px 20px var(--accent-glow), 0 0 15px var(--accent-glow);
-      filter: brightness(1.1);
+      transform: scale(1.07);
+      filter: brightness(1.08);
     }
 
-    .pip-btn-play:active {
-      transform: scale(0.94);
-    }
-
-    /* Ambient pulse respiration when low/bass is playing */
     .pip-respirate {
-      animation: ambientBreathing 4s ease-in-out infinite alternate;
+      animation: ambientBreathing 5s ease-in-out infinite alternate;
     }
 
     @keyframes ambientBreathing {
-      0% {
-        transform: scale(1.18);
-        filter: blur(var(--bg-blur)) brightness(0.28) saturate(1.8);
-      }
-      100% {
-        transform: scale(1.22);
-        filter: blur(var(--bg-blur)) brightness(0.33) saturate(2.0);
-      }
+      0% { transform: scale(1.16); filter: blur(var(--bg-blur)) brightness(0.28) saturate(1.4); }
+      100% { transform: scale(1.2); filter: blur(var(--bg-blur)) brightness(0.34) saturate(1.6); }
     }
 
-    /* Collapsed docking pegatinas tab layout */
     .pip-collapsed-handle {
       position: absolute;
       inset: 0;
@@ -419,21 +374,14 @@
       width: 100%;
       height: 100%;
       cursor: grab;
-      transition: background 0.3s ease;
     }
 
     .pip-wrapper.collapsed.dock-left .pip-collapsed-handle {
       align-items: flex-end;
-      padding-right: 0px;
     }
 
     .pip-wrapper.collapsed.dock-right .pip-collapsed-handle {
       align-items: flex-start;
-      padding-left: 0px;
-    }
-
-    .pip-collapsed-handle:active {
-      cursor: grabbing;
     }
 
     .pip-wrapper.collapsed .pip-content {
@@ -446,7 +394,6 @@
       display: flex;
     }
 
-    /* Mini disk pegatinas design */
     .pip-mini-disk-wrapper {
       position: relative;
       width: 32px;
@@ -456,7 +403,7 @@
       justify-content: center;
       -webkit-app-region: no-drag;
       cursor: pointer;
-      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .pip-mini-disk {
@@ -465,8 +412,7 @@
       border-radius: 50%;
       object-fit: cover;
       border: 1.5px solid rgba(255, 255, 255, 0.8);
-      box-shadow: 0 0 10px var(--accent-glow), 0 2px 5px rgba(0,0,0,0.5);
-      transition: border-color 0.3s ease, box-shadow 0.8s ease;
+      box-shadow: 0 0 10px var(--accent-glow), 0 2px 5px rgba(0, 0, 0, 0.5);
     }
 
     .pip-mini-disk.playing {
@@ -478,32 +424,29 @@
       100% { transform: rotate(360deg); }
     }
 
-    /* Glowing indicator dot */
     .pip-mini-pulse {
       position: absolute;
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: var(--accent-gradient);
-      box-shadow: 0 0 8px var(--accent-glow), 0 0 16px var(--accent-glow);
+      box-shadow: 0 0 8px var(--accent-glow);
       bottom: -3px;
       right: -3px;
       z-index: 3;
-      border: 1.5px solid #0b0b0e;
-      transition: background 0.3s ease, box-shadow 0.8s ease;
+      border: 1.5px solid #0a0a0d;
     }
 
     .pip-mini-pulse.paused {
-      background: #ffcc00;
-      box-shadow: 0 0 6px #ffcc00;
+      background: #f59e0b;
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
     }
 
-    /* Hover expand indicator */
     .pip-mini-chevron {
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      background: rgba(12, 12, 18, 0.82);
+      background: rgba(12, 12, 16, 0.85);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -511,13 +454,12 @@
       font-size: 11px;
       opacity: 0;
       z-index: 2;
-      transition: opacity 0.2s ease, border-color 0.8s ease, box-shadow 0.8s ease;
+      transition: opacity 0.2s ease;
       border: 1.5px solid var(--accent-glow);
-      box-shadow: 0 0 12px var(--accent-glow);
     }
 
     .pip-mini-disk-wrapper:hover {
-      transform: scale(1.12);
+      transform: scale(1.1);
     }
 
     .pip-mini-disk-wrapper:hover .pip-mini-chevron {
@@ -527,14 +469,12 @@
 </head>
 <body>
   <div class="pip-wrapper" id="pipWrapper">
-    <!-- Dynamic high fidelity cover backgrounds -->
     <div class="pip-bg-blur pip-respirate" id="pipBgBlur" style="background-image: url('../assets/img/icon.png');"></div>
     <div class="pip-glass-overlay"></div>
 
-    <!-- Collapsed edge-indicator pegatinas state layout -->
     <div class="pip-collapsed-handle" id="pipCollapsedHandle" title="Arrastra para mover en los bordes. Haz click en el disco para expandir.">
       <div class="pip-mini-disk-wrapper" id="pipMiniDiskWrapper">
-        <img id="pipMiniCover" src="../assets/img/icon.png" class="pip-mini-disk">
+        <img id="pipMiniCover" src="../assets/img/icon.png" class="pip-mini-disk" alt="">
         <div class="pip-mini-pulse" id="pipMiniPulse"></div>
         <div class="pip-mini-chevron" id="pipMiniChevron">
           <i class="fas fa-chevron-right" id="pipMiniChevronIcon"></i>
@@ -542,7 +482,6 @@
       </div>
     </div>
 
-    <!-- Main premium content card layout -->
     <div class="pip-content" id="pipContent">
       <div class="pip-header">
         <span class="pip-brand">SeaxMusic Widget</span>
@@ -556,7 +495,6 @@
         </div>
       </div>
 
-      <!-- Rotating or beautiful cover container -->
       <div class="pip-cover-outer">
         <div class="pip-cover-glow" id="pipCoverGlow" style="background-image: url('../assets/img/icon.png');"></div>
         <div class="pip-cover-card">
@@ -564,7 +502,6 @@
         </div>
       </div>
 
-      <!-- Dynamic metadata context -->
       <div class="pip-meta">
         <div class="pip-title-container" id="pipTitleContainer">
           <span class="pip-title" id="pipTitle">Cargando...</span>
@@ -572,7 +509,6 @@
         <span class="pip-artist" id="pipArtist">SeaxMusic Player</span>
       </div>
 
-      <!-- Sleek scrubber panel -->
       <div class="pip-timeline-container">
         <div class="pip-scrubber-bar" id="pipScrubberBar">
           <div class="pip-progress-fill" id="pipProgressFill">
@@ -585,7 +521,6 @@
         </div>
       </div>
 
-      <!-- Core bi-directional command center -->
       <div class="pip-controls">
         <button class="pip-btn pip-btn-nav" id="pipPrevBtn" title="Anterior">
           <i class="fas fa-backward"></i>
