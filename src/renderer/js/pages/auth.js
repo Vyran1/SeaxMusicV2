@@ -1,5 +1,14 @@
 // Authentication Logic - Flujo de login con YouTube
 
+function stripSensitiveUserFields(user) {
+  if (!user || typeof user !== 'object' || Array.isArray(user)) return user;
+  const safeUser = { ...user };
+  for (const key of Object.keys(safeUser)) {
+    if (/password|token|secret|authorization/i.test(key)) delete safeUser[key];
+  }
+  return safeUser;
+}
+
 class AuthManager {
   constructor() {
     this.currentUser = null;
@@ -113,7 +122,6 @@ class AuthManager {
             id: Date.now(),
             name: data.user?.name || 'Usuario de YouTube',
             email: this.currentEmail,
-            password: this.currentPassword, // ⚠️ En producción, esto debería estar encriptado
             avatar: data.user?.avatar || this.generateAvatarDataUrl(data.user?.name || 'YouTube'),
             youtubeConnected: true,
             youtubeUser: data.user,
@@ -174,12 +182,13 @@ class AuthManager {
 
   // ===== GUARDAR Y CARGAR DATOS =====
   saveUserData(user) {
+    const safeUser = stripSensitiveUserFields(user);
     // Guardar a localStorage
-    localStorage.setItem('seaxmusic_user', JSON.stringify(user));
+    localStorage.setItem('seaxmusic_user', JSON.stringify(safeUser));
     
     // Guardar a JSON file usando Electron IPC
     if (window.electronAPI && window.electronAPI.saveUserData) {
-      window.electronAPI.saveUserData(user)
+      window.electronAPI.saveUserData(safeUser)
         .then(() => console.log('✅ Datos guardados en archivo'))
         .catch(err => console.error('❌ Error guardando datos:', err));
     }
@@ -189,7 +198,11 @@ class AuthManager {
     const userData = localStorage.getItem('seaxmusic_user');
     if (userData) {
       try {
-        this.currentUser = JSON.parse(userData);
+        const parsed = JSON.parse(userData);
+        this.currentUser = stripSensitiveUserFields(parsed);
+        if (JSON.stringify(parsed) !== JSON.stringify(this.currentUser)) {
+          localStorage.setItem('seaxmusic_user', JSON.stringify(this.currentUser));
+        }
         console.log('📂 Usuario cargado desde localStorage:', this.currentUser);
       } catch (e) {
         console.error('Error al cargar datos del usuario:', e);
