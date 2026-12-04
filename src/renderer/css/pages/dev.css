@@ -2,46 +2,57 @@
 .dev-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .dev-hero {
-  padding: 22px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgba(20, 20, 20, 0.95), rgba(35, 35, 35, 0.9));
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 24px 28px;
+  border-radius: var(--radius-2xl);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(var(--accent-rgb), 0.14), transparent 50%),
+    var(--surface-1);
+  border: 1px solid var(--border-subtle);
 }
 
 .dev-hero h1 {
   font-family: var(--font-primary);
-  font-size: 28px;
-  margin-bottom: 6px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.dev-hero p {
+  font-size: 13px;
+  color: var(--label-secondary);
 }
 
 .dev-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
 }
 
 .dev-card {
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(20, 20, 20, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
 }
 
 .dev-card h3 {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: 11px;
+  color: var(--label-tertiary);
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.08em;
 }
 
 .dev-card .value {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   margin-top: 6px;
+  color: var(--label-primary);
 }
 
 .dev-charts {
@@ -51,38 +62,50 @@
 }
 
 .dev-chart {
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(20, 20, 20, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+
+.dev-chart h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--label-primary);
 }
 
 .dev-bars {
   display: flex;
   gap: 8px;
   align-items: flex-end;
-  height: 120px;
+  height: 110px;
   margin-top: 12px;
 }
 
 .dev-bar {
   flex: 1;
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.9), rgba(var(--accent-rgb), 0.2));
-  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, var(--accent) 0%, rgba(var(--accent-rgb), 0.22) 100%);
+  border-radius: 6px 6px 2px 2px;
 }
 
 .dev-section {
-  background: rgba(20, 20, 20, 0.85);
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 16px;
+  background: var(--surface-1);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  padding: 18px;
+}
+
+.dev-section h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--label-primary);
 }
 
 .dev-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .dev-list-item {
@@ -90,9 +113,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 12px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
 }
 
 .dev-list-actions {
@@ -101,14 +125,23 @@
 }
 
 .dev-list-actions button {
-  border: none;
-  border-radius: 10px;
-  padding: 6px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 6px 12px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--surface-3);
+  color: var(--label-primary);
   font-size: 12px;
+  font-weight: 600;
+  transition: background var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
 }
+
+.dev-list-actions button:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+
 .playlist-collage {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -136,403 +169,4 @@
   height: 100%;
   object-fit: cover;
   transform: scale(1) !important;
-}
-
-/* ===== SWITCH ACCOUNT MODAL PREMIUM ===== */
-.switch-account-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  z-index: 10000;
-  animation: fadeIn 0.2s ease;
-}
-
-.switch-account-overlay.active {
-  display: flex;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(30px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.switch-account-card {
-  width: 440px;
-  max-width: 92vw;
-  max-height: 80vh;
-  background: linear-gradient(160deg, #1a1a24 0%, #12121a 100%);
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: slideUp 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.switch-account-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  position: relative;
-}
-
-.switch-account-header-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  color: #fff;
-  flex-shrink: 0;
-  box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.3);
-}
-
-.switch-account-header-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.switch-account-header-text h3 {
-  font-size: 17px;
-  font-weight: 700;
-  margin: 0;
-  color: #fff;
-  letter-spacing: -0.01em;
-}
-
-.switch-account-header-text span {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-  display: block;
-}
-
-.switch-account-close {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-
-.switch-account-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-
-.switch-account-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 20px;
-  min-height: 100px;
-}
-
-.switch-account-body::-webkit-scrollbar {
-  width: 4px;
-}
-
-.switch-account-body::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.switch-account-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
-}
-
-.switch-account-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.switch-account-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.switch-account-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
-}
-
-.switch-account-item.active {
-  background: rgba(var(--accent-rgb), 0.06);
-  border-color: rgba(var(--accent-rgb), 0.2);
-}
-
-.switch-account-item.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent-primary);
-}
-
-.switch-account-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid rgba(255, 255, 255, 0.06);
-  transition: border-color 0.2s ease;
-}
-
-.switch-account-item:hover .switch-account-avatar {
-  border-color: rgba(255, 255, 255, 0.12);
-}
-
-.switch-account-item.active .switch-account-avatar {
-  border-color: rgba(var(--accent-rgb), 0.3);
-}
-
-.switch-account-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.switch-account-avatar i {
-  font-size: 18px;
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.switch-account-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.switch-account-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.switch-account-email {
-  font-size: 12px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 1px;
-}
-
-.switch-account-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.switch-account-badge {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 4px 10px;
-  border-radius: 20px;
-  background: rgba(var(--accent-rgb), 0.15);
-  color: var(--accent-primary);
-  border: 1px solid rgba(var(--accent-rgb), 0.15);
-}
-
-.switch-account-time {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.25);
-  white-space: nowrap;
-}
-
-.switch-account-remove {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  border: none;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.3);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  transition: all 0.2s ease;
-  opacity: 0;
-  flex-shrink: 0;
-}
-
-.switch-account-item:hover .switch-account-remove {
-  opacity: 1;
-}
-
-.switch-account-remove:hover {
-  background: rgba(255, 68, 68, 0.15);
-  color: #ff6b6b;
-}
-
-/* Empty state */
-.switch-account-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  text-align: center;
-  gap: 12px;
-}
-
-.switch-account-empty-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.04);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  color: rgba(255, 255, 255, 0.15);
-  margin-bottom: 4px;
-}
-
-.switch-account-empty p {
-  font-size: 14px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.6);
-  margin: 0;
-}
-
-.switch-account-empty span {
-  font-size: 12px;
-  color: var(--text-secondary);
-  max-width: 220px;
-}
-
-/* Footer */
-.switch-account-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 24px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  gap: 12px;
-}
-
-.switch-account-add {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px dashed rgba(255, 255, 255, 0.15);
-  border-radius: 14px;
-  padding: 10px 18px;
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.switch-account-add:hover {
-  border-color: rgba(var(--accent-rgb), 0.4);
-  background: rgba(var(--accent-rgb), 0.06);
-  color: var(--accent-primary);
-}
-
-.switch-account-add i {
-  font-size: 16px;
-}
-
-.switch-account-cancel {
-  border: none;
-  border-radius: 12px;
-  padding: 10px 18px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.switch-account-cancel:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-
-.playlist-preview-title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.playlist-preview-subtitle {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.playlist-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.playlist-btn {
-  border: none;
-  border-radius: 12px;
-  padding: 10px 18px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.playlist-btn.primary {
-  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%);
-  color: white;
-}
-
-.playlist-btn.ghost {
-  background: rgba(255, 255, 255, 0.08);
-  color: white;
 }
