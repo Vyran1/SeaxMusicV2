@@ -5,70 +5,58 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--fill-hover);
+  border: 1px solid var(--border-subtle);
+  color: var(--label-secondary);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
 }
 
 .control-btn.dj-mix-btn:hover,
 .np-action-btn.np-djmix:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: var(--text-primary);
-  transform: scale(1.05);
+  background: var(--fill-active);
+  border-color: var(--border-default);
+  color: var(--label-primary);
 }
 
 .control-btn.dj-mix-btn.dj-active,
 .np-action-btn.np-djmix.dj-active {
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent-primary) 0%, #8c29ff 100%);
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: 
-    0 0 22px rgba(var(--accent-rgb), 0.45),
-    0 0 12px rgba(140, 41, 255, 0.3),
-    inset 0 1px 2px rgba(255, 255, 255, 0.3);
+  color: var(--accent-on);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35);
 }
 
 .control-btn.dj-mix-btn.dj-active:hover,
 .np-action-btn.np-djmix.dj-active:hover {
-  transform: scale(1.1);
-  box-shadow: 
-    0 0 28px rgba(var(--accent-rgb), 0.55),
-    0 0 18px rgba(140, 41, 255, 0.4),
-    inset 0 1px 3px rgba(255, 255, 255, 0.4);
+  background: var(--accent-hover);
+  transform: scale(1.06);
 }
 
-/* El círculo de pulso ahora se controla por JS para ser reactivo */
+.control-btn.dj-mix-btn.dj-active::after {
+  display: none;
+}
+
+/* El círculo de pulso se controla por JS para reaccionar al ritmo */
 .dj-pulse-ring {
   position: absolute;
-  inset: -1px;
+  inset: -2px;
   border-radius: 50%;
-  border: 2px solid rgba(var(--accent-rgb), 0.7);
-  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.35);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.75);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.3);
   opacity: 0;
   transform: scale(1);
   pointer-events: none;
   z-index: -1;
-  filter: blur(0.5px);
-  transition: transform 0.15s cubic-bezier(0.2, 0, 0.2, 1), 
-              opacity 0.15s ease-out, 
-              border-width 0.15s ease;
-}
-
-/* Segundo círculo para efecto de estela difuminado */
-.dj-pulse-ring::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1px solid rgba(140, 41, 255, 0.4);
-  opacity: 0.6;
-  filter: blur(3.5px);
+  transition:
+    transform 0.14s cubic-bezier(0.2, 0, 0.2, 1),
+    opacity 0.14s ease-out;
 }
 
 .dj-active .dj-pulse-ring {
@@ -79,16 +67,66 @@
 .dj-icon {
   position: relative;
   z-index: 2;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s var(--ease-standard);
 }
 
-/* Micro-animación flotante infinita del icono cuando DJ Mix está encendido */
 @keyframes djIconFloating {
-  0%, 100% { transform: scale(1.1) translateY(0); }
-  50% { transform: scale(1.12) translateY(-2px); }
+  0%,
+  100% {
+    transform: scale(1.05) translateY(0);
+  }
+  50% {
+    transform: scale(1.08) translateY(-1.5px);
+  }
 }
 
 .dj-active .dj-icon {
-  color: white;
+  color: var(--accent-on);
   animation: djIconFloating 1.8s infinite ease-in-out;
+}
+
+.control-btn.dj-mix-btn.dj-ready {
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.35), 0 0 18px rgba(var(--accent-rgb), 0.45);
+}
+
+.dj-now-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  max-width: 128px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.dj-now-pill.hidden {
+  display: none;
+}
+
+.dj-now-pill:hover:not(:disabled) {
+  background: rgba(var(--accent-rgb), 0.24);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.dj-now-pill:disabled,
+.dj-now-pill.is-mixing {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.dj-now-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
