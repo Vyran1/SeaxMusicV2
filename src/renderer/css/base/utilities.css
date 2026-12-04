@@ -1,13 +1,11 @@
-/* ===== Bloquear arrastre/selección de imágenes ===== */
+/* ===== Utilidades visuales y Skip Previews ===== */
 img {
   -webkit-user-drag: none;
   user-select: none;
   -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
 }
 
-/* ===== Skip Previews (Solo Imagen Premium) ===== */
+/* ===== Skip Previews (Solo Imagen) ===== */
 .skip-preview-wrapper {
   position: relative;
   display: inline-flex;
@@ -16,17 +14,17 @@ img {
 
 .skip-preview {
   position: absolute;
-  bottom: 90px;
+  bottom: 58px;
   left: 50%;
-  transform: translateX(-50%) translateY(12px);
-  width: 280px; /* Tamaño ideal 16:9 */
-  background: #000;
-  border: 1.5px solid rgba(var(--accent-rgb), 0.5);
-  border-radius: 14px;
-  box-shadow: 0 0 40px rgba(var(--accent-rgb), 0.15), 0 25px 60px rgba(0,0,0,0.8);
+  transform: translateX(-50%) translateY(8px);
+  width: 248px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
   opacity: 0;
   pointer-events: none;
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard);
   z-index: 9999;
   overflow: hidden;
   padding: 0;
@@ -39,22 +37,21 @@ img {
 
 .skip-preview-cover {
   width: 100%;
-  height: 158px; /* Proporción 16:9 exacta */
+  height: 140px;
   object-fit: cover;
   display: block;
-  transition: transform 0.5s ease;
+  transition: transform 0.4s var(--ease-standard);
 }
 
 .skip-preview-wrapper:hover .skip-preview-cover {
-  transform: scale(1.05); /* Efecto zoom suave premium */
+  transform: scale(1.03);
 }
 
-/* Ocultar toda la info y dejar solo la imagen como pidió el usuario */
+/* Solo imagen como pidió el usuario */
 .skip-preview-info {
   display: none !important;
 }
 
-/* Ajuste específico para Now Playing */
 .nowplaying-buttons .skip-preview {
-  bottom: 100px;
+  bottom: 72px;
 }
