@@ -337,6 +337,60 @@ ipcRenderer.on('get-history-videos', (event, maxCount) => {
   ipcRenderer.send('history-videos-response', videos);
 });
 
+// ===== EQUALIZER PRESETS & LISTENER =====
+const SEAX_EQ_PRESETS = {
+  flat: { low: 0, mid: 0, high: 0 },
+  bass: { low: 6.5, mid: -1, high: 1.5 },
+  vocal: { low: -2, mid: 4.5, high: 2 },
+  electronic: { low: 5, mid: -1.5, high: 4.5 },
+  acoustic: { low: 2, mid: 1.5, high: 3 }
+};
+let seaxEqPreset = 'flat';
+let seaxEqLow = null;
+let seaxEqMid = null;
+let seaxEqHigh = null;
+
+function applyEqPreset(presetName) {
+  const key = Object.hasOwn(SEAX_EQ_PRESETS, presetName) ? presetName : 'flat';
+  seaxEqPreset = key;
+  const gains = SEAX_EQ_PRESETS[key];
+  if (!seaxAudioCtx || !seaxEqLow || !seaxEqMid || !seaxEqHigh) return;
+
+  try {
+    const now = seaxAudioCtx.currentTime;
+    seaxEqLow.gain.setTargetAtTime(gains.low, now, 0.04);
+    seaxEqMid.gain.setTargetAtTime(gains.mid, now, 0.04);
+    seaxEqHigh.gain.setTargetAtTime(gains.high, now, 0.04);
+    console.log('[SeaxMusic] 🎚️ EQ aplicado:', key, gains);
+  } catch (err) {
+    console.warn('[SeaxMusic] Error aplicando EQ:', err.message);
+  }
+}
+
+ipcRenderer.on('set-eq-preset', (event, preset) => {
+  applyEqPreset(preset);
+});
+
+function registerBackendMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const bind = (action, handler) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch {
+      // acción no soportada
+    }
+  };
+  bind('play', () => ipcRenderer.send('media-session-action', { action: 'play' }));
+  bind('pause', () => ipcRenderer.send('media-session-action', { action: 'pause' }));
+  bind('previoustrack', () => ipcRenderer.send('media-session-action', { action: 'prev' }));
+  bind('nexttrack', () => ipcRenderer.send('media-session-action', { action: 'next' }));
+  bind('seekto', (details) => {
+    if (typeof details?.seekTime === 'number' && Number.isFinite(details.seekTime)) {
+      ipcRenderer.send('media-session-action', { action: 'seekTo', seekTime: details.seekTime });
+    }
+  });
+}
+
 // ===== LISTENER PRINCIPAL: ESCUCHAR CONTROLES DE LA APP =====
 // Esto es lo MÁS IMPORTANTE - Sin esto, YouTube no responde a los controles
 ipcRenderer.on('youtube-control', (event, action, value) => {
@@ -515,10 +569,27 @@ function setupAudioVisualizer(video) {
     seaxAudioCtx = new AudioContext();
     seaxAnalyser = seaxAudioCtx.createAnalyser();
     seaxAnalyser.fftSize = 64;
-    
+
+    seaxEqLow = seaxAudioCtx.createBiquadFilter();
+    seaxEqLow.type = 'lowshelf';
+    seaxEqLow.frequency.value = 120;
+
+    seaxEqMid = seaxAudioCtx.createBiquadFilter();
+    seaxEqMid.type = 'peaking';
+    seaxEqMid.frequency.value = 1000;
+    seaxEqMid.Q.value = 1.0;
+
+    seaxEqHigh = seaxAudioCtx.createBiquadFilter();
+    seaxEqHigh.type = 'highshelf';
+    seaxEqHigh.frequency.value = 4500;
+
     seaxAudioSource = seaxAudioCtx.createMediaElementSource(video);
-    seaxAudioSource.connect(seaxAnalyser);
+    seaxAudioSource.connect(seaxEqLow);
+    seaxEqLow.connect(seaxEqMid);
+    seaxEqMid.connect(seaxEqHigh);
+    seaxEqHigh.connect(seaxAnalyser);
     seaxAnalyser.connect(seaxAudioCtx.destination);
+    applyEqPreset(seaxEqPreset);
     
     seaxDataArray = new Uint8Array(seaxAnalyser.frequencyBinCount);
     
@@ -581,6 +652,9 @@ function attachPlaybackListeners(video) {
     } else if (seaxAudioCtx && seaxAudioCtx.state === 'suspended') {
       seaxAudioCtx.resume();
     }
+
+    registerBackendMediaSession();
+    setTimeout(registerBackendMediaSession, 750);
   });
 }
 
