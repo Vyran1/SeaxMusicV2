@@ -1034,9 +1034,14 @@ class MusicPlayer {
     const queue = window.appState?.playQueue || [];
     const idx = window.appState?.playQueueIndex ?? -1;
 
-    const next = (queue.length && idx >= 0 && idx + 1 < queue.length)
+    let next = (queue.length && idx >= 0 && idx + 1 < queue.length)
       ? queue[idx + 1]
       : (window.appState?.nextVideoInfo || null);
+
+    const currentTrack = window.appState?.currentTrack;
+    if (next && currentTrack && window.SearchFilters?.isSameSongTitle?.(currentTrack, next)) {
+      next = null;
+    }
 
     const prev = (queue.length && idx > 0)
       ? queue[idx - 1]

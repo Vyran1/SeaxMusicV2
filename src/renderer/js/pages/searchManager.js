@@ -458,10 +458,13 @@ class SearchManager {
         if (searchLoading) searchLoading.style.display = 'none';
 
         if (response.success && response.videos && response.videos.length > 0) {
-          Logger.debug('✅ Resultados encontrados:', response.videos.length);
+          const videos = window.SearchFilters?.dedupeSearchVideos
+            ? window.SearchFilters.dedupeSearchVideos(response.videos, query)
+            : response.videos;
+          Logger.debug('✅ Resultados encontrados:', response.videos.length, '→ únicos:', videos.length);
           this.continuation = response.continuation || null;
-          this.currentResults = response.videos;
-          this.setCachedResults(query, response.videos, response.continuation);
+          this.currentResults = videos;
+          this.setCachedResults(query, videos, response.continuation);
           this.renderFilteredResults();
         } else {
           Logger.debug('❌ No se encontraron resultados');
@@ -527,10 +530,14 @@ class SearchManager {
         if (requestId !== this.activeSearchId) return;
         if (response.success && response.videos?.length > 0) {
           this.continuation = response.continuation || null;
-          this.currentResults.push(...response.videos);
-          this.setCachedResults(querySnapshot, this.currentResults, this.continuation);
+          const merged = window.SearchFilters?.mergeSearchVideos
+            ? window.SearchFilters.mergeSearchVideos(this.currentResults, response.videos, querySnapshot)
+            : [...this.currentResults, ...response.videos];
+          const newVideos = merged.slice(this.currentResults.length);
+          this.currentResults = merged;
+          this.setCachedResults(querySnapshot, merged, this.continuation);
           if (this.activeFilter === 'all') {
-            this.appendSearchResults(response.videos);
+            this.appendSearchResults(newVideos);
           } else {
             this.renderFilteredResults();
           }
@@ -686,10 +693,15 @@ class SearchManager {
 
     // Convertir los resultados de la búsqueda en una sesión inteligente. Así,
     // al terminar la canción elegida, SeaxMusic rota artistas y evita repetir
-    // temas aunque el modo DJ esté apagado.
-    if (window.setPlayQueue && this.currentResults.length > 1) {
-      const selectedIndex = this.currentResults.findIndex(result => result.videoId === video.videoId);
-      window.setPlayQueue(this.currentResults, Math.max(0, selectedIndex));
+    // temas aunque el modo DJ esté apagado. Se descartan las variantes
+    // (lyrics, karaoke, live, covers...) del mismo título.
+    if (window.setPlayQueue && this.currentResults.length > 0) {
+      const queue = window.SearchFilters?.buildSearchQueue
+        ? window.SearchFilters.buildSearchQueue(this.currentResults, video, this.currentQuery)
+        : this.currentResults;
+      if (queue.length > 0) {
+        window.setPlayQueue(queue, 0);
+      }
     }
 
     // Actualizar track actual compartido

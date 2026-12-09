@@ -1,6 +1,6 @@
 {
   "name": "seaxmusic",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "SeaxMusic",
   "author": "Vyran <ccalvo640@gmail.com>",
   "main": "src/main/main.js",

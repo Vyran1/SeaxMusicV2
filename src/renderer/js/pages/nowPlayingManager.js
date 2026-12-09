@@ -755,6 +755,13 @@ class NowPlayingManager {
       Logger.debug('[NOW PLAYING] Siguiente de YouTube:', nextSong.title);
     }
 
+    // Nunca mostrar como siguiente una variante del mismo título actual.
+    const currentTrack = window.appState?.currentTrack || this.currentSong;
+    if (nextSong && currentTrack && window.SearchFilters?.isSameSongTitle?.(currentTrack, nextSong)) {
+      Logger.debug('[NOW PLAYING] Siguiente descartado: mismo título que la canción actual');
+      nextSong = null;
+    }
+
     // Actualizar next cover
     this.nextSong = nextSong;
     if (nextSong) {

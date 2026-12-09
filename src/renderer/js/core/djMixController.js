@@ -70,6 +70,10 @@ function getNextTrackForDjMix() {
   if (state.nextVideoInfo?.videoId) {
     const nextInfo = state.nextVideoInfo;
     if (currentId && nextInfo.videoId === currentId) return null;
+    if (window.SearchFilters?.isSameSongTitle?.(state.currentTrack, nextInfo)) {
+      Logger.debug('[DJ MIX] ⏭️ Fallback descartado: mismo título que la canción actual');
+      return null;
+    }
     return {
       videoId: nextInfo.videoId,
       title: nextInfo.title || 'Siguiente',
