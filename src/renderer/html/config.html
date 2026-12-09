@@ -134,21 +134,74 @@
     <div class="config-card">
       <div class="config-card-header">
         <h2>Audio y DJ Seax</h2>
-        <p>Ecualización en tiempo real y transición entre canciones en modo DJ Mix.</p>
+        <p>Ecualizador gráfico de 10 bandas, preamp, limitador y transición entre canciones en modo DJ Mix.</p>
       </div>
       <div class="config-setting-list">
-        <div class="config-setting-block">
+        <div class="config-setting-block eq-block">
           <div class="config-setting-label-row">
-            <h3>Ecualizador Web Audio</h3>
-            <span class="config-setting-badge" id="eqPresetActiveLabel">Plano</span>
+            <div class="config-setting-title">
+              <h3>Ecualizador de 10 bandas</h3>
+              <p class="config-setting-hint">Procesado Web Audio en tiempo real sobre el reproductor.</p>
+            </div>
+            <label class="switch-container" for="toggleEqEnabled">
+              <span class="switch-label">Activo</span>
+              <input type="checkbox" id="toggleEqEnabled" checked style="display: none;">
+              <span class="custom-switch">
+                <span class="switch-handle"></span>
+              </span>
+            </label>
           </div>
+
           <div class="eq-preset-pills" id="eqPresetPills">
             <button type="button" class="eq-preset-pill active" data-eq="flat">Plano</button>
             <button type="button" class="eq-preset-pill" data-eq="bass">Bass Boost</button>
             <button type="button" class="eq-preset-pill" data-eq="vocal">Voz</button>
-            <button type="button" class="eq-preset-pill" data-eq="electronic">Electrónica</button>
+            <button type="button" class="eq-preset-pill" data-eq="electronic">Club</button>
             <button type="button" class="eq-preset-pill" data-eq="acoustic">Acústico</button>
+            <button type="button" class="eq-preset-pill" data-eq="rock">Rock</button>
+            <button type="button" class="eq-preset-pill" data-eq="pop">Pop</button>
+            <button type="button" class="eq-preset-pill" data-eq="jazz">Jazz</button>
+            <button type="button" class="eq-preset-pill" data-eq="classical">Clásica</button>
+            <button type="button" class="eq-preset-pill" data-eq="podcast">Podcast</button>
+            <button type="button" class="eq-preset-pill eq-preset-custom" data-eq="custom">Personalizado</button>
           </div>
+
+          <div class="eq-band-grid" id="eqBandGrid" role="group" aria-label="Bandas del ecualizador"></div>
+
+          <div class="eq-preamp">
+            <div class="eq-preamp-header">
+              <span>Preamp</span>
+              <span class="config-setting-badge" id="eqPreampValue">0.0 dB</span>
+            </div>
+            <input
+              type="range"
+              class="config-range-slider"
+              id="eqPreampSlider"
+              min="-12"
+              max="12"
+              step="0.5"
+              value="0"
+              aria-label="Ganancia del preamplificador"
+            >
+            <div class="config-range-scale">
+              <span>-12 dB</span>
+              <span>0 dB</span>
+              <span>+12 dB</span>
+            </div>
+          </div>
+
+          <label class="eq-limiter-row" for="toggleAudioLimiter">
+            <span>
+              <strong>Limitador de picos</strong>
+              <small>Protege la salida cuando subes preamp o graves.</small>
+            </span>
+            <span class="switch-container">
+              <input type="checkbox" id="toggleAudioLimiter" checked style="display: none;">
+              <span class="custom-switch">
+                <span class="switch-handle"></span>
+              </span>
+            </span>
+          </label>
         </div>
 
         <div class="config-setting-block">

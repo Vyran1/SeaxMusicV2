@@ -587,8 +587,14 @@ class ConfigManager {
       flat: 'Plano',
       bass: 'Bass Boost',
       vocal: 'Voz Nítida',
-      electronic: 'Electrónica',
-      acoustic: 'Acústico'
+      electronic: 'Electrónica / Club',
+      acoustic: 'Acústico / Studio',
+      rock: 'Rock',
+      pop: 'Pop',
+      jazz: 'Jazz',
+      classical: 'Clásica',
+      podcast: 'Podcast / Voz',
+      custom: 'Personalizado'
     };
 
     const trayToggle = document.getElementById('toggleMinimizeToTray');
@@ -598,8 +604,117 @@ class ConfigManager {
     const rpcSubsettings = document.getElementById('discordRpcSubsettings');
     const eqButtons = document.querySelectorAll('.eq-preset-pill[data-eq]');
     const eqLabelEl = document.getElementById('eqPresetActiveLabel');
+    const eqGrid = document.getElementById('eqBandGrid');
+    const eqEnabledToggle = document.getElementById('toggleEqEnabled');
+    const eqPreampSlider = document.getElementById('eqPreampSlider');
+    const eqPreampValue = document.getElementById('eqPreampValue');
+    const limiterToggle = document.getElementById('toggleAudioLimiter');
     const crossfadeSlider = document.getElementById('djCrossfadeSlider');
     const crossfadeValueEl = document.getElementById('djCrossfadeValue');
+    const audioApi = window.electronAPI;
+
+    const fallbackFrequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    let eqMeta = { frequencies: fallbackFrequencies, minDb: -12, maxDb: 12, stepDb: 0.5 };
+    let bandInputs = [];
+    let bandValues = [];
+    let audioPatchTimer = null;
+    let pendingAudioPatch = null;
+    let lastAudioPush = 0;
+
+    const formatDb = (db) => `${db > 0 ? '+' : ''}${Number(db).toFixed(1)} dB`;
+    const clampDb = (value) => {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return 0;
+      const { minDb, maxDb, stepDb } = eqMeta;
+      return Math.max(minDb, Math.min(maxDb, Math.round(numeric / stepDb) * stepDb));
+    };
+
+    const setActivePreset = (preset) => {
+      const key = eqLabels[preset] ? preset : 'flat';
+      eqButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.eq === key);
+      });
+      if (eqLabelEl) eqLabelEl.textContent = eqLabels[key] || 'Plano';
+    };
+
+    const buildBandGrid = () => {
+      if (!eqGrid) return;
+      eqGrid.innerHTML = '';
+      bandInputs = [];
+      bandValues = [];
+
+      eqMeta.frequencies.forEach((frequency, index) => {
+        const band = document.createElement('div');
+        band.className = 'eq-band';
+
+        const value = document.createElement('span');
+        value.className = 'eq-band-value';
+        value.textContent = '0.0';
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'eq-band-slider';
+        slider.min = String(eqMeta.minDb);
+        slider.max = String(eqMeta.maxDb);
+        slider.step = String(eqMeta.stepDb);
+        slider.value = '0';
+        slider.dataset.bandIndex = String(index);
+        slider.setAttribute('aria-label', `${frequency} Hz`);
+
+        const freqLabel = document.createElement('span');
+        freqLabel.className = 'eq-band-frequency';
+        freqLabel.textContent = frequency >= 1000 ? `${frequency / 1000}k` : String(frequency);
+        freqLabel.title = `${frequency} Hz`;
+
+        const track = document.createElement('div');
+        track.className = 'eq-band-track';
+        track.appendChild(slider);
+
+        band.append(value, track, freqLabel);
+        eqGrid.appendChild(band);
+        bandInputs.push(slider);
+        bandValues.push(value);
+      });
+
+      bandInputs.forEach((slider, index) => {
+        slider.addEventListener('input', () => {
+          const db = clampDb(slider.value);
+          bandValues[index].textContent = formatDb(db);
+          setActivePreset('custom');
+          queueAudioPatch({ preset: 'custom', bands: readBandsFromUi() });
+        });
+        slider.addEventListener('change', () => {
+          queueAudioPatch({ preset: 'custom', bands: readBandsFromUi() }, true);
+        });
+      });
+    };
+
+    const readBandsFromUi = () => bandInputs.map((input) => clampDb(input.value));
+
+    const applyAudioConfigToUi = (config = {}) => {
+      if (Array.isArray(config.bands)) {
+        bandInputs.forEach((input, index) => {
+          const db = clampDb(config.bands[index]);
+          input.value = String(db);
+          bandValues[index].textContent = formatDb(db);
+        });
+      }
+      if (typeof config.preset === 'string') {
+        setActivePreset(config.preset);
+      }
+      if (typeof config.enabled === 'boolean' && eqEnabledToggle) {
+        eqEnabledToggle.checked = config.enabled;
+        eqGrid?.classList.toggle('is-disabled', !config.enabled);
+      }
+      if (typeof config.preamp === 'number' && eqPreampSlider) {
+        const preamp = clampDb(config.preamp);
+        eqPreampSlider.value = String(preamp);
+        if (eqPreampValue) eqPreampValue.textContent = formatDb(preamp);
+      }
+      if (typeof config.limiter === 'boolean' && limiterToggle) {
+        limiterToggle.checked = config.limiter;
+      }
+    };
 
     const applyUiSettings = (settings = {}) => {
       if (trayToggle && typeof settings.minimizeToTray === 'boolean') {
@@ -615,13 +730,13 @@ class ConfigManager {
       if (rpcPlaylistToggle && typeof settings.discordRpcShowPlaylist === 'boolean') {
         rpcPlaylistToggle.checked = settings.discordRpcShowPlaylist;
       }
-      const preset = settings.eqPreset || 'flat';
-      eqButtons.forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.eq === preset);
+      applyAudioConfigToUi({
+        bands: settings.eqBands,
+        preset: settings.eqPreset,
+        enabled: settings.eqEnabled,
+        preamp: settings.eqPreamp,
+        limiter: settings.audioLimiter
       });
-      if (eqLabelEl) {
-        eqLabelEl.textContent = eqLabels[preset] || 'Plano';
-      }
       if (crossfadeSlider && typeof settings.djCrossfadeMs === 'number') {
         crossfadeSlider.value = String(settings.djCrossfadeMs);
         if (crossfadeValueEl) {
@@ -630,9 +745,68 @@ class ConfigManager {
       }
     };
 
-    if (window.electronAPI?.getAppSettings) {
+    const flushAudioPatch = async () => {
+      if (audioPatchTimer) {
+        clearTimeout(audioPatchTimer);
+        audioPatchTimer = null;
+      }
+      const patch = pendingAudioPatch;
+      pendingAudioPatch = null;
+      if (!patch) return;
+
+      lastAudioPush = performance.now();
       try {
-        const res = await window.electronAPI.getAppSettings();
+        const res = await audioApi?.setAudioConfig?.(patch);
+        if (res?.success && res.config && !pendingAudioPatch) {
+          applyAudioConfigToUi(res.config);
+        }
+      } catch {
+        // conservar la UI optimista
+      }
+    };
+
+    const queueAudioPatch = (patch, immediate = false) => {
+      pendingAudioPatch = { ...(pendingAudioPatch || {}), ...patch };
+      const elapsed = performance.now() - lastAudioPush;
+      if (immediate || elapsed >= 80) {
+        flushAudioPatch();
+        return;
+      }
+      if (!audioPatchTimer) {
+        audioPatchTimer = setTimeout(() => {
+          audioPatchTimer = null;
+          flushAudioPatch();
+        }, 80 - elapsed);
+      }
+    };
+
+    // Metadatos del ecualizador (frecuencias y rango) antes de pintar la rejilla.
+    let initialAudioConfig = null;
+    try {
+      const res = await audioApi?.getAudioConfig?.();
+      if (res?.success) {
+        if (Array.isArray(res.frequencies) && res.frequencies.length) {
+          eqMeta = {
+            frequencies: res.frequencies,
+            minDb: Number.isFinite(res.minDb) ? res.minDb : -12,
+            maxDb: Number.isFinite(res.maxDb) ? res.maxDb : 12,
+            stepDb: Number.isFinite(res.stepDb) ? res.stepDb : 0.5
+          };
+        }
+        if (res.config) initialAudioConfig = res.config;
+      }
+    } catch {
+      // usar metadatos por defecto
+    }
+
+    buildBandGrid();
+    if (initialAudioConfig) {
+      applyAudioConfigToUi(initialAudioConfig);
+    }
+
+    if (audioApi?.getAppSettings) {
+      try {
+        const res = await audioApi.getAppSettings();
         if (res?.success && res.settings) {
           applyUiSettings(res.settings);
         }
@@ -643,7 +817,7 @@ class ConfigManager {
 
     trayToggle?.addEventListener('change', async (e) => {
       const enabled = !!e.target.checked;
-      await window.electronAPI?.setAppSetting?.('minimizeToTray', enabled);
+      await audioApi?.setAppSetting?.('minimizeToTray', enabled);
       window.showNotification?.(
         enabled
           ? 'Minimizar a la bandeja activado'
@@ -654,7 +828,7 @@ class ConfigManager {
     rpcToggle?.addEventListener('change', async (e) => {
       const enabled = !!e.target.checked;
       rpcSubsettings?.classList.toggle('disabled', !enabled);
-      await window.electronAPI?.setAppSetting?.('discordRpcEnabled', enabled);
+      await audioApi?.setAppSetting?.('discordRpcEnabled', enabled);
       window.showNotification?.(
         enabled ? 'Discord Rich Presence activado' : 'Discord Rich Presence desactivado'
       );
@@ -662,26 +836,51 @@ class ConfigManager {
 
     rpcButtonsToggle?.addEventListener('change', async (e) => {
       const enabled = !!e.target.checked;
-      await window.electronAPI?.setAppSetting?.('discordRpcButtons', enabled);
+      await audioApi?.setAppSetting?.('discordRpcButtons', enabled);
     });
 
     rpcPlaylistToggle?.addEventListener('change', async (e) => {
       const enabled = !!e.target.checked;
-      await window.electronAPI?.setAppSetting?.('discordRpcShowPlaylist', enabled);
+      await audioApi?.setAppSetting?.('discordRpcShowPlaylist', enabled);
     });
 
     eqButtons.forEach((btn) => {
       btn.addEventListener('click', async () => {
         const preset = btn.dataset.eq || 'flat';
-        applyUiSettings({
-          minimizeToTray: trayToggle?.checked,
-          discordRpcEnabled: rpcToggle?.checked,
-          eqPreset: preset,
-          djCrossfadeMs: Number(crossfadeSlider?.value || 6000)
-        });
-        await window.electronAPI?.setAppSetting?.('eqPreset', preset);
+        setActivePreset(preset);
+        const res = await audioApi?.setAudioConfig?.({ preset });
+        if (res?.success && res.config) {
+          applyAudioConfigToUi(res.config);
+        }
         window.showNotification?.(`Ecualizador: ${eqLabels[preset] || preset}`);
       });
+    });
+
+    eqEnabledToggle?.addEventListener('change', async (e) => {
+      const enabled = !!e.target.checked;
+      eqGrid?.classList.toggle('is-disabled', !enabled);
+      const res = await audioApi?.setAudioConfig?.({ enabled });
+      if (res?.success && res.config) {
+        applyAudioConfigToUi(res.config);
+      }
+    });
+
+    eqPreampSlider?.addEventListener('input', () => {
+      const preamp = clampDb(eqPreampSlider.value);
+      if (eqPreampValue) eqPreampValue.textContent = formatDb(preamp);
+      queueAudioPatch({ preamp });
+    });
+
+    eqPreampSlider?.addEventListener('change', () => {
+      queueAudioPatch({ preamp: clampDb(eqPreampSlider.value) }, true);
+    });
+
+    limiterToggle?.addEventListener('change', async (e) => {
+      const limiter = !!e.target.checked;
+      const res = await audioApi?.setAudioConfig?.({ limiter });
+      if (res?.success && res.config) {
+        applyAudioConfigToUi(res.config);
+      }
     });
 
     crossfadeSlider?.addEventListener('input', (e) => {
@@ -696,7 +895,7 @@ class ConfigManager {
 
     crossfadeSlider?.addEventListener('change', async (e) => {
       const ms = Number(e.target.value || 6000);
-      await window.electronAPI?.setAppSetting?.('djCrossfadeMs', ms);
+      await audioApi?.setAppSetting?.('djCrossfadeMs', ms);
     });
   }
 

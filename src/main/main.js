@@ -140,7 +140,7 @@ app.whenReady().then(() => {
 
         const monitoringScript = `
           (function() {
-            logger.debug('[MONITOR] YouTube monitoring iniciado');
+            console.log('[MONITOR] YouTube monitoring iniciado');
 
             window.checkYouTubeStatus = function() {
               try {
@@ -148,7 +148,7 @@ app.whenReady().then(() => {
                 const hasLogout = !!document.querySelector('a[href*="logout"]');
                 const isLoggedIn = hasAvatar || hasLogout;
 
-                logger.debug('[MONITOR] Estado actual:', isLoggedIn ? 'LOGGED IN' : 'NOT LOGGED IN');
+                console.log('[MONITOR] Estado actual:', isLoggedIn ? 'LOGGED IN' : 'NOT LOGGED IN');
 
                 return isLoggedIn;
               } catch (e) {

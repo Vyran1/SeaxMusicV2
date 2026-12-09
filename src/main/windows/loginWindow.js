@@ -55,7 +55,7 @@ function createLoginWindow() {
 
     const loginDetectionScript = `
       (function() {
-        logger.debug('[LOGIN-DETECT] Script de detección iniciado');
+        console.log('[LOGIN-DETECT] Script de detección iniciado');
         
         let checkInterval = null;
         
@@ -65,7 +65,7 @@ function createLoginWindow() {
             const hasUserButton = !!document.querySelector('ytd-topbar-menu-button-renderer img[src*="ggpht"], #avatar img[src*="ggpht"]');
             
             if (isYouTube && hasUserButton) {
-              logger.debug('[LOGIN-DETECT] Login exitoso detectado!');
+              console.log('[LOGIN-DETECT] Login exitoso detectado!');
               
               // ⭐ Abrir menú de usuario para extraer datos correctos
               const userButton = document.querySelector('ytd-topbar-menu-button-renderer button, #avatar-btn');
@@ -99,7 +99,7 @@ function createLoginWindow() {
                   // Cerrar menú
                   userButton.click();
                   
-                  logger.debug('[LOGIN-DETECT] Datos:', userName, userHandle, avatarUrl ? 'avatar OK' : 'sin avatar');
+                  console.log('[LOGIN-DETECT] Datos:', userName, userHandle, avatarUrl ? 'avatar OK' : 'sin avatar');
                   
                   // Usar loginAPI (del login-preload.js) o youtubeAPI (fallback)
                   const api = window.loginAPI || window.youtubeAPI;
@@ -135,7 +135,7 @@ function createLoginWindow() {
           if (checkInterval) clearInterval(checkInterval);
         });
         
-        logger.debug('[LOGIN-DETECT] Detector configurado');
+        console.log('[LOGIN-DETECT] Detector configurado');
       })();
     `;
 

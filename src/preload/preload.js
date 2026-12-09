@@ -287,6 +287,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // ===== APP SETTINGS (Windows, Discord RPC, Audio EQ, DJ Crossfade) =====
   getAppSettings: () => ipcRenderer.invoke('get-app-settings'),
   setAppSetting: (key, value) => ipcRenderer.invoke('set-app-setting', { key, value }),
+
+  // ===== AUDIO DSP (ecualizador de 10 bandas) =====
+  getAudioConfig: () => ipcRenderer.invoke('get-audio-config'),
+  setAudioConfig: (patch) => ipcRenderer.invoke('set-audio-config', patch),
   onAppSettingsChanged: (callback) => {
     const handler = (event, settings) => callback(settings);
     ipcRenderer.on('app-settings-changed', handler);

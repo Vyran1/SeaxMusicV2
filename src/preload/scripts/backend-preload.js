@@ -337,36 +337,156 @@ ipcRenderer.on('get-history-videos', (event, maxCount) => {
   ipcRenderer.send('history-videos-response', videos);
 });
 
-// ===== EQUALIZER PRESETS & LISTENER =====
-const SEAX_EQ_PRESETS = {
-  flat: { low: 0, mid: 0, high: 0 },
-  bass: { low: 6.5, mid: -1, high: 1.5 },
-  vocal: { low: -2, mid: 4.5, high: 2 },
-  electronic: { low: 5, mid: -1.5, high: 4.5 },
-  acoustic: { low: 2, mid: 1.5, high: 3 }
+// ===== AUDIO DSP: ECUALIZADOR GRÁFICO DE 10 BANDAS =====
+const SEAX_EQ_FREQUENCIES = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const SEAX_EQ_MIN_DB = -12;
+const SEAX_EQ_MAX_DB = 12;
+
+// Curvas de respaldo: permiten aplicar el EQ aunque el evento completo
+// llegue antes de que el proceso principal envíe la configuración.
+const SEAX_EQ_FALLBACK_CURVES = {
+  flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  bass: [7, 6, 4.5, 2, 0, -0.5, -0.5, 0, 1, 1.5],
+  vocal: [-3, -2, -1, 0.5, 2.5, 4.5, 4, 2.5, 1, 0],
+  electronic: [6, 5, 3, 1, 0, 0.5, 1.5, 3, 4.5, 4],
+  acoustic: [2, 1.5, 1, 0.5, 0, 0.5, 1, 2, 2.5, 2],
+  rock: [5, 4, 2.5, 1, -0.5, -1, 0, 1.5, 3, 4],
+  pop: [2, 1, 0, 1, 2, 3, 3, 2, 1, 0],
+  jazz: [3, 2, 1, 0.5, 0, 0.5, 1, 1.5, 2, 2.5],
+  classical: [3, 2, 0.5, -0.5, -1, -0.5, 0, 1.5, 2.5, 3],
+  podcast: [-4, -3, -1, 1, 3, 4.5, 4, 2.5, 0, -1]
 };
-let seaxEqPreset = 'flat';
-let seaxEqLow = null;
-let seaxEqMid = null;
-let seaxEqHigh = null;
 
-function applyEqPreset(presetName) {
-  const key = Object.hasOwn(SEAX_EQ_PRESETS, presetName) ? presetName : 'flat';
-  seaxEqPreset = key;
-  const gains = SEAX_EQ_PRESETS[key];
-  if (!seaxAudioCtx || !seaxEqLow || !seaxEqMid || !seaxEqHigh) return;
+let seaxAudioConfig = {
+  enabled: true,
+  preset: 'flat',
+  preamp: 0,
+  bands: [...SEAX_EQ_FALLBACK_CURVES.flat],
+  limiter: true
+};
+let seaxEqFilters = [];
+let seaxPreampNode = null;
+let seaxLimiterNode = null;
+let seaxGraphKey = '';
 
-  try {
-    const now = seaxAudioCtx.currentTime;
-    seaxEqLow.gain.setTargetAtTime(gains.low, now, 0.04);
-    seaxEqMid.gain.setTargetAtTime(gains.mid, now, 0.04);
-    seaxEqHigh.gain.setTargetAtTime(gains.high, now, 0.04);
-    console.log('[SeaxMusic] 🎚️ EQ aplicado:', key, gains);
-  } catch (err) {
-    console.warn('[SeaxMusic] Error aplicando EQ:', err.message);
+function clampEqDb(value, fallback = 0) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.max(SEAX_EQ_MIN_DB, Math.min(SEAX_EQ_MAX_DB, Math.round(numeric * 2) / 2));
+}
+
+function normalizeAudioConfig(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const hasValidBands = Array.isArray(source.bands)
+    && source.bands.length === SEAX_EQ_FREQUENCIES.length;
+
+  return {
+    enabled: typeof source.enabled === 'boolean' ? source.enabled : seaxAudioConfig.enabled,
+    preset: typeof source.preset === 'string' ? source.preset : seaxAudioConfig.preset,
+    preamp: source.preamp === undefined
+      ? seaxAudioConfig.preamp
+      : clampEqDb(source.preamp, seaxAudioConfig.preamp),
+    bands: hasValidBands
+      ? source.bands.map((db) => clampEqDb(db))
+      : [...seaxAudioConfig.bands],
+    limiter: typeof source.limiter === 'boolean' ? source.limiter : seaxAudioConfig.limiter
+  };
+}
+
+function applyEqBandGains() {
+  if (!seaxAudioCtx || !seaxEqFilters.length) return;
+  const now = seaxAudioCtx.currentTime;
+  seaxEqFilters.forEach((filter, index) => {
+    const db = seaxAudioConfig.enabled ? seaxAudioConfig.bands[index] : 0;
+    try {
+      filter.gain.setTargetAtTime(db, now, 0.03);
+    } catch {
+      // filtro desconectado
+    }
+  });
+}
+
+function disconnectAudioGraph() {
+  const nodes = [
+    seaxAudioSource,
+    seaxPreampNode,
+    ...seaxEqFilters,
+    seaxLimiterNode,
+    seaxAnalyser
+  ];
+  for (const node of nodes) {
+    if (!node) continue;
+    try {
+      node.disconnect();
+    } catch {
+      // ya estaba desconectado
+    }
   }
 }
 
+// Reconstruye el grafo solo cuando cambia el estado de EQ/limitador.
+// Así el bypass es real y no introduce coloración del compresor.
+function connectAudioGraph() {
+  if (!seaxAudioCtx || !seaxAudioSource || !seaxAnalyser) return;
+  const key = `${seaxAudioConfig.enabled ? 1 : 0}:${seaxAudioConfig.limiter ? 1 : 0}`;
+  if (key === seaxGraphKey) return;
+
+  disconnectAudioGraph();
+
+  let tail = seaxAudioSource;
+  if (seaxAudioConfig.enabled) {
+    tail.connect(seaxPreampNode);
+    tail = seaxPreampNode;
+    for (const filter of seaxEqFilters) {
+      tail.connect(filter);
+      tail = filter;
+    }
+    if (seaxAudioConfig.limiter) {
+      tail.connect(seaxLimiterNode);
+      tail = seaxLimiterNode;
+    }
+  }
+  tail.connect(seaxAnalyser);
+  seaxAnalyser.connect(seaxAudioCtx.destination);
+  seaxGraphKey = key;
+}
+
+function applyAudioConfig(raw) {
+  seaxAudioConfig = normalizeAudioConfig(raw);
+  if (!seaxAudioCtx) return;
+
+  applyEqBandGains();
+  try {
+    const preampGain = seaxAudioConfig.preamp === 0
+      ? 1
+      : Math.pow(10, seaxAudioConfig.preamp / 20);
+    seaxPreampNode.gain.setTargetAtTime(preampGain, seaxAudioCtx.currentTime, 0.03);
+  } catch {
+    // nodo aún no creado
+  }
+  connectAudioGraph();
+}
+
+function resumeSeaxAudio() {
+  if (seaxAudioCtx && seaxAudioCtx.state === 'suspended') {
+    seaxAudioCtx.resume().catch(() => { });
+  }
+}
+
+function applyEqPreset(presetName) {
+  const key = Object.hasOwn(SEAX_EQ_FALLBACK_CURVES, presetName) ? presetName : 'flat';
+  applyAudioConfig({ preset: key, bands: SEAX_EQ_FALLBACK_CURVES[key] });
+}
+
+ipcRenderer.on('set-audio-config', (event, config) => {
+  applyAudioConfig(config);
+});
+
+// Pull inicial: recupera la configuración aunque el push se haya perdido
+// durante una navegación o recarga de YouTube.
+ipcRenderer.send('request-audio-config');
+
+// Compatibilidad con versiones anteriores del proceso principal.
 ipcRenderer.on('set-eq-preset', (event, preset) => {
   applyEqPreset(preset);
 });
@@ -436,6 +556,7 @@ ipcRenderer.on('youtube-control', (event, action, value) => {
         break;
       }
       window.__seaxUserPaused = false;
+      resumeSeaxAudio();
       video.play().catch(err => console.error('Play error:', err));
       console.log('[PLAY] Play command executed');
       break;
@@ -568,29 +689,39 @@ function setupAudioVisualizer(video) {
     
     seaxAudioCtx = new AudioContext();
     seaxAnalyser = seaxAudioCtx.createAnalyser();
-    seaxAnalyser.fftSize = 64;
+    seaxAnalyser.fftSize = 128;
+    seaxAnalyser.smoothingTimeConstant = 0.82;
 
-    seaxEqLow = seaxAudioCtx.createBiquadFilter();
-    seaxEqLow.type = 'lowshelf';
-    seaxEqLow.frequency.value = 120;
+    seaxPreampNode = seaxAudioCtx.createGain();
+    seaxPreampNode.gain.value = 1;
 
-    seaxEqMid = seaxAudioCtx.createBiquadFilter();
-    seaxEqMid.type = 'peaking';
-    seaxEqMid.frequency.value = 1000;
-    seaxEqMid.Q.value = 1.0;
+    seaxEqFilters = SEAX_EQ_FREQUENCIES.map((frequency, index) => {
+      const filter = seaxAudioCtx.createBiquadFilter();
+      if (index === 0) {
+        filter.type = 'lowshelf';
+      } else if (index === SEAX_EQ_FREQUENCIES.length - 1) {
+        filter.type = 'highshelf';
+      } else {
+        filter.type = 'peaking';
+        filter.Q.value = 1.1;
+      }
+      filter.frequency.value = frequency;
+      filter.gain.value = 0;
+      return filter;
+    });
 
-    seaxEqHigh = seaxAudioCtx.createBiquadFilter();
-    seaxEqHigh.type = 'highshelf';
-    seaxEqHigh.frequency.value = 4500;
+    seaxLimiterNode = seaxAudioCtx.createDynamicsCompressor();
+    seaxLimiterNode.threshold.value = -3;
+    seaxLimiterNode.knee.value = 0;
+    seaxLimiterNode.ratio.value = 20;
+    seaxLimiterNode.attack.value = 0.003;
+    seaxLimiterNode.release.value = 0.25;
 
     seaxAudioSource = seaxAudioCtx.createMediaElementSource(video);
-    seaxAudioSource.connect(seaxEqLow);
-    seaxEqLow.connect(seaxEqMid);
-    seaxEqMid.connect(seaxEqHigh);
-    seaxEqHigh.connect(seaxAnalyser);
-    seaxAnalyser.connect(seaxAudioCtx.destination);
-    applyEqPreset(seaxEqPreset);
-    
+    seaxGraphKey = '';
+    applyAudioConfig(seaxAudioConfig);
+    resumeSeaxAudio();
+
     seaxDataArray = new Uint8Array(seaxAnalyser.frequencyBinCount);
     
     seaxVisualizerInterval = setInterval(() => {

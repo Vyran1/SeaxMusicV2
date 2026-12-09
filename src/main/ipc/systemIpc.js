@@ -50,27 +50,76 @@ ipcMain.handle('get-app-version', async (event) => {
 });
 
 // ===== Ajustes persistentes de la aplicación =====
-function broadcastEqPreset(preset) {
-  const targets = [
+const AUDIO_SETTING_KEYS = new Set([
+  'eqEnabled',
+  'eqPreset',
+  'eqPreamp',
+  'eqBands',
+  'audioLimiter'
+]);
+
+function getAudioTargets() {
+  return [
     state.getActiveYouTubeWindow(),
     state.getDjYouTubeWindow(),
     state.auxYoutubeWindow,
     ...(Array.isArray(state.backendWindows) ? state.backendWindows : [])
   ];
-  for (const win of targets) {
+}
+
+function broadcastAudioConfig(config) {
+  for (const win of getAudioTargets()) {
     if (win && !win.isDestroyed()) {
       try {
-        win.webContents.send('set-eq-preset', preset);
-      } catch {
-        // ignorar ventanas en transición
+        win.webContents.send('set-audio-config', config);
+      } catch (error) {
+        console.warn('[AUDIO] No se pudo enviar la configuración:', error.message);
       }
     }
+  }
+}
+
+// El reproductor de YouTube puede navegar o recargarse (login, SPA). En vez de
+// depender solo del push, cada preload pide la configuración al arrancar.
+ipcMain.on('request-audio-config', (event) => {
+  const senderId = event.sender?.id;
+  if (!Number.isInteger(senderId)) return;
+  const isPlayerWindow = getAudioTargets().some((win) => (
+    win && !win.isDestroyed() && win.webContents.id === senderId
+  ));
+  if (!isPlayerWindow) return;
+  event.sender.send('set-audio-config', appSettings.getAudioConfig());
+});
+
+function notifyMainWindowSettings(settings) {
+  if (state.mainWindow && !state.mainWindow.isDestroyed()) {
+    state.mainWindow.webContents.send('app-settings-changed', settings);
   }
 }
 
 ipcMain.handle('get-app-settings', (event) => {
   if (rejectUntrusted(event)) return { success: false, error: 'Origen IPC no permitido' };
   return { success: true, settings: appSettings.getAppSettings() };
+});
+
+// ===== Audio DSP (ecualizador de 10 bandas) =====
+ipcMain.handle('get-audio-config', (event) => {
+  if (rejectUntrusted(event)) return { success: false, error: 'Origen IPC no permitido' };
+  return {
+    success: true,
+    config: appSettings.getAudioConfig(),
+    ...appSettings.getAudioConfigPresets()
+  };
+});
+
+ipcMain.handle('set-audio-config', (event, patch) => {
+  if (rejectUntrusted(event)) return { success: false, error: 'Origen IPC no permitido' };
+  const result = appSettings.setAudioConfig(patch);
+  if (!result.success) return result;
+
+  broadcastAudioConfig(result.config);
+  notifyMainWindowSettings(appSettings.getAppSettings());
+  return result;
 });
 
 ipcMain.handle('set-app-setting', (event, payload = {}) => {
@@ -85,13 +134,10 @@ ipcMain.handle('set-app-setting', (event, payload = {}) => {
       showButtons: result.settings.discordRpcButtons,
       showPlaylist: result.settings.discordRpcShowPlaylist
     });
-  } else if (result.key === 'eqPreset') {
-    broadcastEqPreset(result.value);
+  } else if (AUDIO_SETTING_KEYS.has(result.key)) {
+    broadcastAudioConfig(appSettings.getAudioConfig());
   }
 
-  if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-    state.mainWindow.webContents.send('app-settings-changed', result.settings);
-  }
-
+  notifyMainWindowSettings(result.settings);
   return result;
 });

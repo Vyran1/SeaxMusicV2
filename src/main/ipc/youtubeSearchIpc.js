@@ -149,7 +149,7 @@ handleRendererRequest('open-youtube-window', async (_event, payload = {}) => {
 
       const detectionScript = `
         (function() {
-          logger.debug('[SCRIPT] YouTube monitoring script injected');
+          console.log('[SCRIPT] YouTube monitoring script injected');
           
           let lastLoginStatus = null;
           let loginCheckInterval = null;
@@ -181,7 +181,7 @@ handleRendererRequest('open-youtube-window', async (_event, payload = {}) => {
                 lastLoginStatus = currentStatus;
                 
                 if (currentStatus === true) {
-                  logger.debug('[OK] Usuario LOGUEADO en YouTube');
+                  console.log('[OK] Usuario LOGUEADO en YouTube');
                   if (window.youtubeAPI && window.youtubeAPI.notifyLogin) {
                     window.youtubeAPI.notifyLogin({
                       isLoggedIn: true,
@@ -191,7 +191,7 @@ handleRendererRequest('open-youtube-window', async (_event, payload = {}) => {
                     });
                   }
                 } else if (currentStatus === false) {
-                  logger.debug('[LOGOUT] Usuario DESLOGUEADO en YouTube');
+                  console.log('[LOGOUT] Usuario DESLOGUEADO en YouTube');
                   if (window.youtubeAPI && window.youtubeAPI.notifyLogout) {
                     window.youtubeAPI.notifyLogout({
                       isLoggedIn: false,
@@ -201,7 +201,7 @@ handleRendererRequest('open-youtube-window', async (_event, payload = {}) => {
                 }
               } else if (lastLoginStatus === null) {
                 lastLoginStatus = currentStatus;
-                logger.debug('[INIT] Estado inicial:', currentStatus ? 'LOGGED IN' : 'NOT LOGGED IN');
+                console.log('[INIT] Estado inicial:', currentStatus ? 'LOGGED IN' : 'NOT LOGGED IN');
               }
             } catch (error) {
               console.error('Error checking YouTube status:', error);
@@ -223,7 +223,7 @@ handleRendererRequest('open-youtube-window', async (_event, payload = {}) => {
               });
               
               observer.observe(observeTarget, config);
-              logger.debug('[OBSERVER] MutationObserver iniciado');
+              console.log('[OBSERVER] MutationObserver iniciado');
             }
           } catch (error) {
             console.error('Error creating MutationObserver:', error);
@@ -242,7 +242,7 @@ handleRendererRequest('open-youtube-window', async (_event, payload = {}) => {
             if (loginCheckInterval) clearInterval(loginCheckInterval);
           });
           
-          logger.debug('[OK] YouTube monitoring completamente iniciado');
+          console.log('[OK] YouTube monitoring completamente iniciado');
         })();
       `;
 
