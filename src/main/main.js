@@ -29,6 +29,7 @@ require('./ipc/authIpc');
 require('./ipc/systemIpc');
 require('./ipc/hotkeyIpc');
 require('./ipc/windowIpc');
+require('./ipc/ytWorkerIpc');
 
 // Content-Security-Policy estricta para el renderer principal
 const { session } = require('electron');
@@ -173,6 +174,18 @@ app.whenReady().then(() => {
           state.youtubeWindow = null;
         }
       });
+
+      // Inicializar YouTube Worker (Utility Process) tras cargar YouTube
+      state.youtubeWindow.webContents.on('did-finish-load', async () => {
+        try {
+          const { getYTWorkerManager } = require('./services/ytWorkerManager');
+          const manager = getYTWorkerManager();
+          await manager.initialize(state.youtubeWindow);
+          logger.debug('[YT-WORKER] Initialized and ready');
+        } catch (err) {
+          logger.error('[YT-WORKER] Initialization failed:', err.message);
+        }
+      });
     }
 
   // Manejo de Modal de Actualización en desarrollo / producción
@@ -265,9 +278,22 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', async () => {
   state.isQuitting = true;
   windowsIntegration.destroyWindowsIntegration();
+
+  // Shutdown YouTube Worker
+  try {
+    const { getYTWorkerManager } = require('./services/ytWorkerManager');
+    const manager = getYTWorkerManager();
+    if (manager) {
+      await manager.shutdown();
+      logger.debug('[YT-WORKER] Shutdown complete');
+    }
+  } catch (err) {
+    logger.warn('[YT-WORKER] Shutdown error:', err.message);
+  }
+
   if (state.powerSaveBlockerId !== null && powerSaveBlocker.isStarted(state.powerSaveBlockerId)) {
     powerSaveBlocker.stop(state.powerSaveBlockerId);
     state.powerSaveBlockerId = null;

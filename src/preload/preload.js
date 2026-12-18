@@ -170,6 +170,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   searchYouTube: (query) => ipcRenderer.invoke('search-youtube', query),
   searchYouTubeMore: (continuation) => ipcRenderer.invoke('search-youtube-more', continuation),
 
+  // ===== YOUTUBE WORKER (Internal API) =====
+  getYTNextVideo: (videoId, params) => ipcRenderer.invoke('yt:get-next', { videoId, params }),
+  notifyYTSessionChanged: () => ipcRenderer.invoke('yt:session-changed'),
+
   // ===== SISTEMA DE FAVORITOS (persistente en archivo) =====
   getFavorites: () => ipcRenderer.invoke('get-favorites'),
   saveFavorites: (favorites) => ipcRenderer.invoke('save-favorites', favorites),

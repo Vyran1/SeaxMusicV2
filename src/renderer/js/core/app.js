@@ -292,8 +292,36 @@ async function initApp() {
       if (window.nowPlayingManager?.isActive) {
         window.nowPlayingManager.updateSideImages(videoInfo.nextVideo, videoInfo.prevVideo);
       }
+
+      // Proactively fetch next video info via Internal API (more reliable than DOM scraping)
+      if (videoInfo.videoId && window.electronAPI?.getYTNextVideo) {
+        window.fetchYTNextVideoInfo?.(videoInfo.videoId);
+      }
     });
   }
+
+  // Fetch next video info via YouTube Internal API (youtubei/v1/next)
+  window.fetchYTNextVideoInfo = async (videoId) => {
+    try {
+      const info = await window.electronAPI.getYTNextVideo(videoId);
+      if (info) {
+        const state = window.appState;
+        // Only update if different from current (avoid DOM scraping duplicates)
+        const currentNext = state.nextVideoInfo;
+        if (!currentNext || currentNext.videoId !== info.videoId) {
+          state.nextVideoInfo = info;
+          Logger.debug('[YT-API] nextVideoInfo updated:', info.title);
+          // Update UI previews if nowPlaying is active
+          if (window.nowPlayingManager?.isActive) {
+            window.nowPlayingManager.updateSideImages(info, state.prevVideoInfo);
+          }
+          window.musicPlayer?.updateSkipPreviews?.();
+        }
+      }
+    } catch (err) {
+      Logger.debug('[YT-API] fetchYTNextVideoInfo failed:', err.message);
+    }
+  };
 
   if (window.electronAPI && window.electronAPI.onYouTubeUserLoggedIn) {
     window.electronAPI.onYouTubeUserLoggedIn((data) => {
@@ -301,6 +329,8 @@ async function initApp() {
       state.youtubeUser = data.user;
       state.isLoggedIn = true;
       window.updateLoaderStatus?.('Sesión iniciada, cargando contenido...');
+      // Notify worker of session change
+      window.electronAPI.notifyYTSessionChanged?.();
     });
   }
 
@@ -309,6 +339,8 @@ async function initApp() {
       Logger.debug('❌ YouTube user logged out');
       state.youtubeUser = null;
       state.isLoggedIn = false;
+      // Notify worker of session change
+      window.electronAPI.notifyYTSessionChanged?.();
     });
   }
 
