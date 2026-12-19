@@ -3,6 +3,16 @@ async function initApp() {
   Logger.debug('🚀 Initializing SeaxMusic...');
   const state = window.appState;
 
+  // Inicializar ErrorReporter (después de store disponible)
+  if (window.initErrorReporter && window.getStore) {
+    try {
+      window.initErrorReporter(window.getStore());
+      Logger.debug('[ErrorReporter] Initialized');
+    } catch (e) {
+      Logger.warn('[ErrorReporter] Init failed:', e.message);
+    }
+  }
+
   const appVersionElement = document.getElementById('appVersion');
   if (appVersionElement && window.electronAPI && window.electronAPI.getAppVersion) {
     try {
@@ -85,8 +95,21 @@ async function initApp() {
         window.musicPlayer.updateTime(timeInfo.currentTime, timeInfo.duration);
       }
 
+      const duration = Number(timeInfo.duration) || 0;
+      const remaining = duration - (Number(timeInfo.currentTime) || 0);
+      const queue = state.playQueue || [];
+      const hasQueuedNext = (state.playQueueIndex ?? -1) + 1 < queue.length;
+      const sequence = window.playlistManager?.sequence;
+      const hasNextPlaylist = !!sequence && sequence.index + 1 < sequence.list.length;
+      const repeatMode = window.musicPlayer?.repeatMode || 'off';
+      if (
+        duration > 60 && remaining > 0 && remaining <= 90 &&
+        !hasQueuedNext && !hasNextPlaylist && repeatMode !== 'all' && repeatMode !== 'one'
+      ) {
+        window.prepareAutomaticRadioNext?.();
+      }
+
       if (state.djMixEnabled && !state.djMixInProgress) {
-        const duration = timeInfo.duration || 0;
         const current = timeInfo.currentTime || 0;
         const currentId = state.currentTrack?.videoId || null;
         const remainingTriggerSec = Math.min(
@@ -188,7 +211,7 @@ async function initApp() {
   }
 
   if (window.electronAPI && window.electronAPI.onVideoEnded) {
-    window.electronAPI.onVideoEnded(() => {
+    window.electronAPI.onVideoEnded(async () => {
       Logger.debug('[QUEUE] Video terminado, verificando cola...');
       if (state.djMixEnabled && !state.djMixInProgress && state.djMixNextTrack) {
         const currentId = state.currentTrack?.videoId || null;
@@ -203,13 +226,10 @@ async function initApp() {
       if (state.playQueue && state.playQueue.length > 0) {
         playedNext = window.playNextInQueue?.();
       }
-      if (!playedNext && window.playlistManager) {
-        const playFn = () => window.playlistManager.playNextPlaylistInSequence();
-        if (window.runDjMixTransition) {
-          window.runDjMixTransition(playFn);
-        } else {
-          playFn();
-        }
+      if (playedNext) return;
+      if (window.playlistManager?.playNextPlaylistInSequence?.()) return;
+      if (window.playAutomaticRadioNext) {
+        await window.playAutomaticRadioNext();
       }
     });
   }

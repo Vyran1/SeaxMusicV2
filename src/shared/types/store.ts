@@ -182,6 +182,21 @@ export type StateEventMap = {
   // Persistence
   'persistQueue': void;
   'hydrateComplete': void;
+  // Error handling
+  'errorReported': {
+    id: string;
+    code: string;
+    message: string;
+    context: Record<string, any>;
+    recoverable: boolean;
+    timestamp: number;
+    count: number;
+  };
+  'errorRetry': { error: any; code: string };
+  'requestYouTubeRelogin': void;
+  'requestPlayNext': void;
+  'requestRetrySearch': { query: string };
+  'requestRetryPlayback': void;
 };
 
 // ===== Tipos para suscripción =====

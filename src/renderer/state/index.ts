@@ -4,6 +4,7 @@
 
 export { createStore, getStore, resetStore } from './store';
 export { initCompatLayer, compatAPI } from './compat';
+export { getErrorReporter, initErrorReporter, safeAsync, safeSync } from './errorReporter';
 export type {
   AppState,
   TrackInfo,
@@ -24,3 +25,4 @@ export type {
   Computed,
   Store
 } from '../../shared/types/store';
+export type { AppError, ErrorCode, ErrorContext } from '../../shared/types/errors';
