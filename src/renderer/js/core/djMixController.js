@@ -67,21 +67,6 @@ function getNextTrackForDjMix() {
     }
     return next;
   }
-  if (state.nextVideoInfo?.videoId) {
-    const nextInfo = state.nextVideoInfo;
-    if (currentId && nextInfo.videoId === currentId) return null;
-    if (window.SearchFilters?.isSameSongTitle?.(state.currentTrack, nextInfo)) {
-      Logger.debug('[DJ MIX] ⏭️ Fallback descartado: mismo título que la canción actual');
-      return null;
-    }
-    return {
-      videoId: nextInfo.videoId,
-      title: nextInfo.title || 'Siguiente',
-      artist: nextInfo.channel || nextInfo.artist || 'SeaxMusic',
-      channel: nextInfo.channel || nextInfo.artist || 'SeaxMusic',
-      thumbnail: nextInfo.thumbnail || `https://i.ytimg.com/vi/${nextInfo.videoId}/hqdefault.jpg`
-    };
-  }
   return null;
 }
 

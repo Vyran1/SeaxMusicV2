@@ -4,6 +4,7 @@
 class DJEngine {
   constructor() {
     this.storageKey = 'seaxmusic_dj_data';
+    this.profileStorageKey = this.getProfileStorageKey();
     this.autoPlaylistsKey = 'seaxmusic_auto_playlists';
     this.publishKey = 'seaxmusic_dj_publish_last';
     this.listenHistory = [];
@@ -12,6 +13,27 @@ class DJEngine {
     this.timePatterns = {};
     this.lastTrackedVideoId = null;
     this.init();
+  }
+
+  getProfileStorageKey() {
+    try {
+      const user = JSON.parse(localStorage.getItem('seaxmusic_user') || 'null');
+      const identity = user?.id ?? user?.email ?? user?.name ?? 'default';
+      const safeIdentity = String(identity).toLowerCase().trim().slice(0, 120);
+      return `${this.storageKey}:profile:${encodeURIComponent(safeIdentity || 'default')}`;
+    } catch {
+      return `${this.storageKey}:profile:default`;
+    }
+  }
+
+  reloadForCurrentUser() {
+    this.profileStorageKey = this.getProfileStorageKey();
+    this.listenHistory = [];
+    this.artistStats = {};
+    this.genrePatterns = {};
+    this.timePatterns = {};
+    this.lastTrackedVideoId = null;
+    this.loadData();
   }
 
   init() {
@@ -25,12 +47,21 @@ class DJEngine {
   loadData() {
     try {
       const sm = window.StorageManager;
-      const parsed = sm ? sm.getJSON(this.storageKey, null) : JSON.parse(localStorage.getItem(this.storageKey) || 'null');
+      let parsed = sm ? sm.getJSON(this.profileStorageKey, null) : JSON.parse(localStorage.getItem(this.profileStorageKey) || 'null');
+      const isLegacyProfile = !parsed;
+      if (!parsed) {
+        parsed = sm ? sm.getJSON(this.storageKey, null) : JSON.parse(localStorage.getItem(this.storageKey) || 'null');
+      }
       if (parsed) {
         this.listenHistory = parsed.listenHistory || [];
         this.artistStats = parsed.artistStats || {};
         this.genrePatterns = parsed.genrePatterns || {};
         this.timePatterns = parsed.timePatterns || {};
+        if (isLegacyProfile) {
+          this.saveData();
+          if (sm) sm.remove(this.storageKey);
+          else localStorage.removeItem(this.storageKey);
+        }
       }
     } catch (e) {
       console.error('[DJ ENGINE] Error cargando datos:', e);
@@ -48,8 +79,8 @@ class DJEngine {
         lastUpdated: new Date().toISOString()
       };
       const sm = window.StorageManager;
-      if (sm) sm.setJSON(this.storageKey, data);
-      else localStorage.setItem(this.storageKey, JSON.stringify(data));
+      if (sm) sm.setJSON(this.profileStorageKey, data);
+      else localStorage.setItem(this.profileStorageKey, JSON.stringify(data));
     } catch (e) {
       console.error('[DJ ENGINE] Error guardando datos:', e);
     }

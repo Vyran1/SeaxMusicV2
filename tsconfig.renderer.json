@@ -22,6 +22,6 @@
     "types": ["vite/client"]
   },
   "references": [{ "path": "./tsconfig.shared.json" }],
-  "include": ["src/renderer/**/*", "src/shared/**/*"],
+  "include": ["src/renderer/**/*", "src/shared/**/*", "src/renderer/global.d.ts"],
   "exclude": ["node_modules", "dist", "tests"]
 }

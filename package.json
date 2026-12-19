@@ -5,8 +5,8 @@
   "author": "Vyran <ccalvo640@gmail.com>",
   "main": "src/main/main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --dev",
+    "start": "npm run compile && electron .",
+    "dev": "npm run compile && electron . --dev",
     "build": "npm run compile && electron-builder",
     "build:win": "npm run compile && electron-builder --win",
     "build:mac": "npm run compile && electron-builder --mac",
@@ -50,6 +50,7 @@
     },
     "files": [
       "src/**/*",
+      "dist/**/*",
       "package.json"
     ],
     "extraResources": [

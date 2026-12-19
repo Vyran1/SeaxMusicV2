@@ -138,6 +138,109 @@ function playNextInQueue() {
   return true;
 }
 
+let automaticRadioPlayPromise = null;
+let radioRequestTrackId = null;
+let radioRequestPromise = null;
+let radioCache = null;
+
+function getAutomaticRadioRecommendations(currentTrack) {
+  const state = window.appState;
+  if (!currentTrack?.videoId || !window.RecommendationRadio || !window.electronAPI?.searchYouTube) {
+    return Promise.resolve([]);
+  }
+  if (radioCache?.videoId === currentTrack.videoId) return Promise.resolve(radioCache.tracks);
+  if (radioRequestPromise && radioRequestTrackId === currentTrack.videoId) return radioRequestPromise;
+
+  radioRequestTrackId = currentTrack.videoId;
+  radioRequestPromise = window.RecommendationRadio.getRecommendations({
+    currentTrack,
+    recentHistory: state.recentHistory || [],
+    favorites: state.favorites || [],
+    listenHistory: window.djEngine?.listenHistory || [],
+    search: query => window.electronAPI.searchYouTube(query),
+    limit: 12
+  }).then(tracks => {
+    if (state.currentTrack?.videoId === currentTrack.videoId) {
+      radioCache = { videoId: currentTrack.videoId, tracks };
+    }
+    return tracks;
+  }).finally(() => {
+    if (radioRequestTrackId === currentTrack.videoId) {
+      radioRequestTrackId = null;
+      radioRequestPromise = null;
+    }
+  });
+  return radioRequestPromise;
+}
+
+function prepareAutomaticRadioNext() {
+  const currentTrack = window.appState?.currentTrack;
+  if (!currentTrack?.videoId || radioCache?.videoId === currentTrack.videoId) return;
+  getAutomaticRadioRecommendations(currentTrack).catch(() => { });
+}
+
+async function playAutomaticRadioNext() {
+  if (automaticRadioPlayPromise) return automaticRadioPlayPromise;
+  const state = window.appState;
+  const currentTrack = state?.currentTrack;
+  if (!currentTrack?.videoId || !window.RecommendationRadio || !window.electronAPI?.searchYouTube) {
+    return false;
+  }
+
+  const currentVideoId = currentTrack.videoId;
+  automaticRadioPlayPromise = (async () => {
+    try {
+      window.uiUtils?.showNotification?.('Preparando canciones para ti…', 'info');
+      const recommendations = await getAutomaticRadioRecommendations(currentTrack);
+
+      // Si el usuario cambió de canción mientras se buscaba, descartamos el resultado.
+      if (state.currentTrack?.videoId !== currentVideoId) return false;
+      if (!recommendations.length) {
+        window.uiUtils?.showNotification?.('No encontré más canciones para tu radio. Intenta de nuevo más tarde.', 'info');
+        return false;
+      }
+
+      if (window.playlistManager?.currentPlayingPlaylist) {
+        window.playlistManager.currentPlayingPlaylist = null;
+        window.electronAPI.clearCurrentPlaylist?.();
+      }
+
+      if (!state.playQueue?.length) {
+        state.playQueue = [currentTrack];
+      }
+      const queuedIds = new Set(state.playQueue.map(track => track?.videoId).filter(Boolean));
+      const queuedTitles = new Set(state.playQueue.map(track => window.RecommendationEngine.titleOf(track)).filter(Boolean));
+      const fresh = recommendations.filter(track => {
+        const title = window.RecommendationEngine.titleOf(track);
+        if (queuedIds.has(track.videoId) || (title && queuedTitles.has(title))) return false;
+        queuedIds.add(track.videoId);
+        if (title) queuedTitles.add(title);
+        return true;
+      });
+      if (!fresh.length) return false;
+
+      state.playQueue.push(...fresh);
+      state.playQueueIndex = state.playQueue.findIndex(track => track?.videoId === currentVideoId);
+      if (state.playQueueIndex < 0) {
+        state.playQueue.unshift(currentTrack);
+        state.playQueueIndex = 0;
+      }
+
+      Logger.debug('[RADIO] Cola personalizada generada:', fresh.length, 'canciones');
+      window.nowPlayingManager?.renderQueue?.();
+      window.musicPlayer?.updateSkipPreviews?.();
+      return playNextInQueue();
+    } catch (error) {
+      Logger.warn?.('[RADIO] No se pudo generar la siguiente selección:', error?.message || error);
+      window.uiUtils?.showNotification?.('No pude cargar recomendaciones ahora. La canción actual puede terminar normalmente.', 'info');
+      return false;
+    } finally {
+      automaticRadioPlayPromise = null;
+    }
+  })();
+  return automaticRadioPlayPromise;
+}
+
 function playPrevInQueue() {
   const state = window.appState;
   if (!state.playQueue || state.playQueue.length === 0) {
@@ -229,5 +332,7 @@ function addToQueue(track) {
 window.setPlayQueue = setPlayQueue;
 window.playNextInQueue = playNextInQueue;
 window.playPrevInQueue = playPrevInQueue;
+window.playAutomaticRadioNext = playAutomaticRadioNext;
+window.prepareAutomaticRadioNext = prepareAutomaticRadioNext;
 window.clearPlayQueue = clearPlayQueue;
 window.addToQueue = addToQueue;

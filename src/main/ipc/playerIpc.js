@@ -1,5 +1,5 @@
 const logger = require('../utils/logger');
-const { ipcMain } = require('electron');
+const { ipcMain, shell } = require('electron');
 const state = require('../state');
 const discordRPC = require('../services/discordRPC');
 const windowsIntegration = require('../services/windowsIntegration');
@@ -8,6 +8,24 @@ const { getMaxResThumbnail } = require('../utils/thumbnails');
 const { isYouTubeVideoUrl } = require('../utils/youtubeUrl');
 const { isTrustedRenderer } = require('../utils/ipcSecurity');
 const { handleRendererRequest, isAppUiSender } = require('./ipcHelpers');
+
+ipcMain.handle('open-audio-output-settings', async (event) => {
+  if (!isAppUiSender(event)) return { success: false, error: 'Solicitud no autorizada' };
+
+  try {
+    if (process.platform === 'win32') {
+      await shell.openExternal('ms-settings:sound');
+    } else if (process.platform === 'darwin') {
+      await shell.openExternal('x-apple.systempreferences:com.apple.Sound-Settings.extension');
+    } else {
+      return { success: false, error: 'Abre los ajustes de sonido del sistema para elegir la salida de audio.' };
+    }
+    return { success: true };
+  } catch (error) {
+    logger.warn('[AUDIO OUTPUT] No se pudieron abrir los ajustes de sonido:', error);
+    return { success: false, error: 'No se pudieron abrir los ajustes de sonido del sistema.' };
+  }
+});
 
 // ===== BACKEND YOUTUBE PLAYER & VISUALIZER TELEMETRY =====
 ipcMain.on('video-volume-updated', (event, realVolume) => {

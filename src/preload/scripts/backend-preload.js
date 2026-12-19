@@ -816,6 +816,18 @@ ipcRenderer.on('set-shuffle-mode', (event, enabled) => {
 let videoEndedNotified = false;
 let repeatCooldown = false;
 
+// La cola de SeaxMusic decide qué se reproduce después; el autonav de
+// YouTube podría adelantarse y cambiar de video antes de recibir esa decisión.
+function disableYouTubeAutonav() {
+  const toggle = document.querySelector('.ytp-autonav-toggle-button');
+  if (toggle?.getAttribute('aria-checked') === 'true') {
+    toggle.click();
+  }
+}
+
+disableYouTubeAutonav();
+setInterval(disableYouTubeAutonav, 2000);
+
 // ⭐ Función para repetir el video actual
 function repeatCurrentVideo() {
   const video = document.querySelector('video');

@@ -44,9 +44,9 @@ const state = {
     return sessionStore;
   },
 
-  initializeSessionStore(logger) {
+  async initializeSessionStore(logger) {
     if (sessionStore) return sessionStore;
-    sessionStore = createProfileStore({ app, safeStorage, Store, logger });
+    sessionStore = await createProfileStore({ app, safeStorage, Store, logger });
     return sessionStore;
   },
 

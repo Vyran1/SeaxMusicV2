@@ -5,6 +5,7 @@ const { desktopCapturer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   // Backend YouTube window
   createBackendPlayer: (playerId) => ipcRenderer.invoke('create-backend-player', playerId),
+  openAudioOutputSettings: () => ipcRenderer.invoke('open-audio-output-settings'),
 
   // User authentication
   openYouTubeLoginWindow: () => ipcRenderer.invoke('open-youtube-login-window'),

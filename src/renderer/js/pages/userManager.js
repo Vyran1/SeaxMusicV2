@@ -293,6 +293,7 @@ class UserManager {
     }
     localStorage.setItem('seaxmusic_user', JSON.stringify(stripStoredCredentials(user)));
     this.user = user;
+    window.djEngine?.reloadForCurrentUser?.();
     this.upsertAccount(user);
     if (window.electronAPI && window.electronAPI.saveUserData) {
       try {

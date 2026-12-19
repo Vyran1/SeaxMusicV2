@@ -4,7 +4,7 @@
  */
 
 const { ipcMain } = require('electron');
-const { getYTWorkerManager } = require('../services/ytWorkerManager');
+const { getYTWorkerManager } = require('../../../dist/main/services/ytWorkerManager');
 const logger = require('../utils/logger');
 
 function setupYTWorkerIPC() {

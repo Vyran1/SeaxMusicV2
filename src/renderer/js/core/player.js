@@ -169,6 +169,18 @@ class MusicPlayer {
       e.stopPropagation();
       window.nowPlayingManager?.toggleQueuePanel?.();
     });
+
+    this.getEl('audioOutputBtn')?.addEventListener('click', async () => {
+      const result = await window.electronAPI?.openAudioOutputSettings?.();
+      if (!result?.success) {
+        const button = this.getEl('audioOutputBtn');
+        if (button) {
+          const originalTitle = 'Dispositivo de salida de audio';
+          button.title = result?.error || originalTitle;
+          window.setTimeout(() => { button.title = originalTitle; }, 4000);
+        }
+      }
+    });
     
     // Initialize volume UI
     this.updateVolumeUI();
@@ -492,16 +504,9 @@ class MusicPlayer {
       Logger.debug('⏭️ Cola terminada o error');
     }
     
-    // Si no hay cola o llegamos al final: usar YouTube normal
-    Logger.debug('⏭️ Usando YouTube autoplay');
-    if (window.electronAPI && window.electronAPI.send) {
-      const playFn = () => window.electronAPI.send('audio-control', 'next');
-      if (window.runDjMixTransition) {
-        window.runDjMixTransition(playFn);
-      } else {
-        playFn();
-      }
-    }
+    // Al terminar una cola local, continuar con la radio basada en gustos.
+    if (window.playlistManager?.playNextPlaylistInSequence?.()) return;
+    await window.playAutomaticRadioNext?.();
   }
   
   toggleShuffle() {

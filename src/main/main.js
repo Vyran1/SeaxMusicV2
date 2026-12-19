@@ -1,6 +1,7 @@
 const logger = require('./utils/logger');
 const { app, BrowserWindow, powerSaveBlocker } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const state = require('./state');
 const discordRPC = require('./services/discordRPC');
 const appSettings = require('./services/appSettings');
@@ -14,9 +15,33 @@ const { shouldCheckForUpdates } = require('./utils/updatePolicy');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 
+// Deshabilitar caches problemáticos en Windows
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+app.commandLine.appendSwitch('disable-gpu-program-cache');
+app.commandLine.appendSwitch('disable-gpu-driver-bug-workarounds');
+app.commandLine.appendSwitch('disable-accelerated-video-decode');
+app.commandLine.appendSwitch('disable-accelerated-2d-canvas');
+app.commandLine.appendSwitch('disable-features', 'OutOfBlinkCors');
+
 // Forzar cache local dentro de userData para evitar errores de permisos en Windows
 const cachePath = path.join(app.getPath('userData'), 'Cache');
+const gpucachePath = path.join(app.getPath('userData'), 'GPUCache');
+const userDataPath = app.getPath('userData');
+
+// Crear directorios con permisos correctos ANTES de setPath
+for (const dir of [cachePath, gpucachePath]) {
+  try {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    }
+  } catch (e) {
+    logger.warn('[CACHE] Could not create cache dir:', e.message);
+  }
+}
 app.setPath('cache', cachePath);
+
+// Also set GPU cache path
+app.setPath('userData', userDataPath);
 
 // Inicializar todos los listeners y canales de comunicación IPC
 require('./ipc/playerIpc');
@@ -56,9 +81,9 @@ function setupCSP() {
 }
 
 // Ciclo de vida de la aplicación (Electron App Lifecycle)
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Migrar y abrir el perfil después de que safeStorage pueda usar el llavero del SO.
-  state.initializeSessionStore(logger);
+  await state.initializeSessionStore(logger);
 
   // Inicializar CSP
   setupCSP();
@@ -178,7 +203,7 @@ app.whenReady().then(() => {
       // Inicializar YouTube Worker (Utility Process) tras cargar YouTube
       state.youtubeWindow.webContents.on('did-finish-load', async () => {
         try {
-          const { getYTWorkerManager } = require('./services/ytWorkerManager');
+          const { getYTWorkerManager } = require('../../dist/main/services/ytWorkerManager');
           const manager = getYTWorkerManager();
           await manager.initialize(state.youtubeWindow);
           logger.debug('[YT-WORKER] Initialized and ready');
@@ -284,7 +309,7 @@ app.on('before-quit', async () => {
 
   // Shutdown YouTube Worker
   try {
-    const { getYTWorkerManager } = require('./services/ytWorkerManager');
+    const { getYTWorkerManager } = require('../../dist/main/services/ytWorkerManager');
     const manager = getYTWorkerManager();
     if (manager) {
       await manager.shutdown();

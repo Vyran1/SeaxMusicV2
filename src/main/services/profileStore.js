@@ -61,11 +61,12 @@ class EncryptedProfileStore {
     }
   }
 
-  persist({ backup = true } = {}) {
+  async persist({ backup = true } = {}) {
     const plaintext = JSON.stringify(this.data);
+    const ciphertext = await this.safeStorage.encryptStringAsync(plaintext);
     const envelope = {
       version: PROFILE_VERSION,
-      ciphertext: this.safeStorage.encryptString(plaintext).toString('base64')
+      ciphertext: ciphertext.toString('base64')
     };
     if (backup && fs.existsSync(this.filePath)) {
       try {
@@ -91,21 +92,41 @@ function writeAtomically(filePath, contents) {
   }
 }
 
-function readEncryptedProfile(filePath, safeStorage) {
-  const envelope = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  if (envelope.version !== PROFILE_VERSION || typeof envelope.ciphertext !== 'string') {
-    throw new Error('Unsupported encrypted profile format');
+async function readEncryptedProfile(filePath, safeStorage) {
+  try {
+    const envelope = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (envelope.version !== PROFILE_VERSION || typeof envelope.ciphertext !== 'string') {
+      throw new Error('Unsupported encrypted profile format');
+    }
+    let plaintext = await safeStorage.decryptStringAsync(Buffer.from(envelope.ciphertext, 'base64'));
+    // Handle Buffer result from decryptStringAsync
+    if (Buffer.isBuffer(plaintext)) {
+      plaintext = plaintext.toString('utf8');
+    }
+    if (!plaintext || typeof plaintext !== 'string' || plaintext.trim() === '') {
+      throw new Error('Decrypted profile is empty');
+    }
+    return sanitizeProfile(JSON.parse(plaintext));
+  } catch (error) {
+    throw new Error(`Failed to read encrypted profile: ${error.message}`);
   }
-  const plaintext = safeStorage.decryptString(Buffer.from(envelope.ciphertext, 'base64'));
-  return sanitizeProfile(JSON.parse(plaintext));
 }
 
-function readEncryptedProfileRaw(filePath, safeStorage) {
-  const envelope = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  if (envelope.version !== PROFILE_VERSION || typeof envelope.ciphertext !== 'string') {
-    throw new Error('Unsupported encrypted profile format');
+async function readEncryptedProfileRaw(filePath, safeStorage) {
+  try {
+    const envelope = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (envelope.version !== PROFILE_VERSION || typeof envelope.ciphertext !== 'string') {
+      throw new Error('Unsupported encrypted profile format');
+    }
+    let plaintext = await safeStorage.decryptStringAsync(Buffer.from(envelope.ciphertext, 'base64'));
+    // Handle Buffer result from decryptStringAsync
+    if (Buffer.isBuffer(plaintext)) {
+      plaintext = plaintext.toString('utf8');
+    }
+    return JSON.parse(plaintext);
+  } catch (error) {
+    throw new Error(`Failed to read encrypted profile raw: ${error.message}`);
   }
-  return JSON.parse(safeStorage.decryptString(Buffer.from(envelope.ciphertext, 'base64')));
 }
 
 function readLegacyProfile({ legacyPath, Store }) {
@@ -138,13 +159,13 @@ function readLegacyProfile({ legacyPath, Store }) {
   }
 }
 
-function createProfileStore({ app, safeStorage, Store, logger }) {
+async function createProfileStore({ app, safeStorage, Store, logger }) {
   const directory = app.getPath('userData');
   const filePath = path.join(directory, 'user-profile.secure.json');
   const backupPath = `${filePath}.bak`;
   const legacyPath = path.join(directory, 'user-data.json');
   const backend = safeStorage.getSelectedStorageBackend?.();
-  const canUseOsEncryption = safeStorage.isEncryptionAvailable() && backend !== 'basic_text';
+  const canUseOsEncryption = safeStorage.isAsyncEncryptionAvailable() && backend !== 'basic_text';
 
   if (!canUseOsEncryption) {
     logger.warn(`[PROFILE] OS encryption unavailable (backend: ${backend || 'unknown'}); retaining legacy profile storage without deleting files.`);
@@ -172,7 +193,7 @@ function createProfileStore({ app, safeStorage, Store, logger }) {
   const hasLegacyFile = fs.existsSync(legacyPath);
   if (fs.existsSync(filePath)) {
     try {
-      const rawProfile = readEncryptedProfileRaw(filePath, safeStorage);
+      const rawProfile = await readEncryptedProfileRaw(filePath, safeStorage);
       initialData = sanitizeProfile(rawProfile);
       sanitizeExistingFile = JSON.stringify(rawProfile) !== JSON.stringify(initialData);
     } catch (error) {
@@ -188,17 +209,29 @@ function createProfileStore({ app, safeStorage, Store, logger }) {
 
   const store = new EncryptedProfileStore({ filePath, backupPath, safeStorage, initialData });
   if ((!fs.existsSync(filePath) || recoveredFromCorruptFile) && (Object.keys(initialData).length > 0 || hasLegacyFile)) {
-    store.persist();
-    const verified = readEncryptedProfile(filePath, safeStorage);
-    writeAtomically(backupPath, fs.readFileSync(filePath, 'utf8'));
-    if (JSON.stringify(verified) !== JSON.stringify(sanitizeProfile(initialData))) {
-      throw new Error('Profile migration verification failed');
+    try {
+      await store.persist();
+      const verified = await readEncryptedProfile(filePath, safeStorage);
+      writeAtomically(backupPath, fs.readFileSync(filePath, 'utf8'));
+      if (JSON.stringify(verified) !== JSON.stringify(sanitizeProfile(initialData))) {
+        throw new Error('Profile migration verification failed');
+      }
+      if (hasLegacyFile && fs.existsSync(legacyPath)) fs.rmSync(legacyPath);
+      logger.info('[PROFILE] Profile migrated to OS encryption with an encrypted recovery copy.');
+    } catch (error) {
+      logger.error('[PROFILE] Migration verification failed, keeping legacy:', error);
+      // Keep legacy profile as fallback
+      if (hasLegacyFile && fs.existsSync(legacyPath)) {
+        initialData = readLegacyProfile({ legacyPath, Store }) || {};
+      }
     }
-    if (hasLegacyFile && fs.existsSync(legacyPath)) fs.rmSync(legacyPath);
-    logger.info('[PROFILE] Profile migrated to OS encryption with an encrypted recovery copy.');
   } else if (sanitizeExistingFile) {
-    store.persist();
-    logger.info('[PROFILE] Removed legacy secrets from the encrypted profile.');
+    try {
+      await store.persist();
+      logger.info('[PROFILE] Removed legacy secrets from the encrypted profile.');
+    } catch (error) {
+      logger.warn('[PROFILE] Could not persist sanitized profile:', error);
+    }
   }
   return store;
 }
